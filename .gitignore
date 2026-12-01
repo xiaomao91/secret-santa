@@ -1,0 +1,4 @@
+# Never upload: friends' names and passwords used for the one-time database setup
+*.local.sql
+.env
+.env.*

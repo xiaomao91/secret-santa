@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a1424">
+<title>🎅 Secret Santa – Organiser</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;color:#fff;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    background:radial-gradient(ellipse at 15% 0%,rgba(46,160,90,.35),transparent 55%),radial-gradient(ellipse at 90% 8%,rgba(211,47,47,.3),transparent 55%),linear-gradient(#08111f,#142a4d 70%,#1d3d6b);background-attachment:fixed}
+  main{max-width:720px;margin:0 auto;padding:18px 14px 60px}
+  h1{margin:6px 0 2px;font-size:1.7rem} h2{margin:0 0 10px;font-size:1.15rem}
+  .sub{opacity:.75;margin:0 0 16px;font-size:.92rem}
+  .card{background:rgba(10,20,42,.88);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1;min-width:140px}
+  input{width:100%;padding:11px 13px;border-radius:12px;border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.09);color:#fff;font:inherit;outline:none}
+  input:focus{border-color:#ffd54a}
+  button{font:600 .95rem inherit;font-family:inherit;color:#fff;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);border-radius:12px;padding:9px 14px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){background:rgba(255,255,255,.2)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.go{background:linear-gradient(#43a047,#1b5e20);border-color:#fff}
+  button.red{background:linear-gradient(#ef5350,#b71c1c);border-color:#fff}
+  button.sm{padding:5px 10px;min-height:32px;font-size:.82rem}
+  .err{color:#ff9e94;min-height:1.3em;margin-top:8px;font-size:.92rem}
+  .ok{color:#9cffb7}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stat{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 6px;text-align:center}
+  .stat b{display:block;font-size:1.5rem;color:#ffd54a}.stat small{opacity:.8}
+  .m{border-top:1px solid rgba(255,255,255,.12);padding:10px 0}
+  .m:first-child{border-top:0}
+  .mhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .mname{font-weight:700;font-size:1.05rem;flex:1;min-width:110px}
+  .tag{font-size:.78rem;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.3);white-space:nowrap}
+  .tag.y{background:rgba(67,160,71,.3);border-color:#69f0ae}.tag.n{opacity:.7}.tag.w{background:rgba(255,193,7,.25);border-color:#ffd54a}
+  ol.wl{margin:8px 0 2px 22px;padding:0}
+  ol.wl li{margin:3px 0}
+  .none{opacity:.6;font-size:.9rem;margin-top:6px}
+  .pairs td,.pairs th{padding:7px 8px;text-align:left}
+  .pairs{width:100%;border-collapse:collapse}.pairs tr{border-top:1px solid rgba(255,255,255,.12)}
+  .hide{display:none!important}
+  .note{font-size:.85rem;opacity:.8;margin:8px 0 0;line-height:1.4}
+  @media(max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎅 Organiser</h1>
+  <p class="sub">Secret Santa admin – keep this page and its password to yourself.</p>
+
+  <form class="card" id="login" autocomplete="off">
+    <h2>🔐 Admin password</h2>
+    <input id="apw" type="password" placeholder="Admin password" autocomplete="off" aria-label="Admin password">
+    <div class="err" id="loginErr" role="alert"></div>
+    <div class="row" style="margin-top:8px"><button class="go" type="submit" id="loginBtn">Open the organiser</button></div>
+  </form>
+
+  <div id="app" class="hide">
+    <div class="card">
+      <div class="row"><h2 class="grow" style="margin:0" id="status"></h2>
+        <button id="refresh">↻ Refresh</button><button id="logout">Sign out</button></div>
+      <div class="err" id="topMsg" role="status"></div>
+      <div class="stats" style="margin-top:8px">
+        <div class="stat"><b id="sJoined">0</b><small>joined</small></div>
+        <div class="stat"><b id="sWish">0</b><small>wishlists</small></div>
+        <div class="stat"><b id="sPlayed">0</b><small>unwrapped</small></div>
+        <div class="stat"><b id="sGuests">0</b><small>guests</small></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🎲 The draw</h2>
+      <div class="row" id="drawBtns"></div>
+      <p class="note" id="drawNote"></p>
+      <div id="pairsBox" class="hide" style="margin-top:10px">
+        <table class="pairs"><thead><tr><th>Santa</th><th>buys for</th><th></th></tr></thead><tbody id="pairsBody"></tbody></table>
+        <div class="row" style="margin-top:10px"><button id="hidePairs">🙈 Hide pairings</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>👥 Players &amp; wishlists</h2>
+      <div id="members"></div>
+      <form class="row" id="addForm" style="margin-top:12px">
+        <input class="grow" id="newName" maxlength="20" placeholder="Add a new player" aria-label="New player name">
+        <button type="submit" id="addBtn">＋ Add</button>
+      </form>
+      <p class="note" id="lockNote"></p>
+    </div>
+
+    <div class="card">
+      <h2>🎈 Guests (not in the draw)</h2>
+      <div id="guests"></div>
+    </div>
+
+    <div class="card">
+      <h2>🔑 Passwords</h2>
+      <form class="row" id="gpForm">
+        <input class="grow" id="newGp" type="text" autocomplete="off" placeholder="New group password (4+ characters)" aria-label="New group password">
+        <button type="submit">Change group password</button>
+      </form>
+      <form class="row" id="apForm" style="margin-top:10px">
+        <input class="grow" id="newAp" type="password" autocomplete="new-password" placeholder="New admin password (8+ characters)" aria-label="New admin password">
+        <button type="submit">Change admin password</button>
+      </form>
+      <p class="note">Changing the group password only affects people who open the site from now on.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+const SS_URL='https://ppnwxqacmqkxmntbcqrd.supabase.co';
+const SS_KEY='sb_publishable_uE1Aj2X-OsWtoBvvjmiH3w_3trHJfuo';
+const $=s=>document.querySelector(s);
+let adminPw='', data=null, pairsShown=false;      // the admin password is kept in memory only – never saved
+
+async function rpc(action,arg){
+  let res;
+  try{
+    res=await fetch(SS_URL+'/rest/v1/rpc/ss_admin',{ method:'POST',
+      headers:{ apikey:SS_KEY, Authorization:'Bearer '+SS_KEY, 'Content-Type':'application/json' },
+      body:JSON.stringify({ p_admin_pw:adminPw, p_action:action, p_arg:arg||{} }) });
+  }catch(e){ return { error:'network' }; }
+  if(!res.ok) return { error:'server' };
+  try{ return await res.json(); }catch(e){ return { error:'server' }; }
+}
+const ERR={ network:"Can't reach the database. Check your internet.", server:'Something went wrong. Try again.',
+  not_setup:'The database has not been set up yet.', bad_password:'Wrong admin password.',
+  already_drawn:'The names are already drawn.', need_two:'You need at least 2 players to draw.',
+  draw_exists:'The names are already drawn, so the list is locked. Undo the draw first.',
+  name_taken:'That name is already used.', bad_name:'Names can be up to 20 characters.', unknown_name:'No such player.',
+  too_short:'That password is too short.', unknown_action:'Unknown action.' };
+const msgFor=r=>r.error==='bad_password' ? ('Wrong admin password. '+(r.left!=null ? r.left+' tries left.' : ''))
+  : r.error==='locked' ? 'Too many wrong tries 🔒 Wait '+r.minutes+' minute(s).' : (ERR[r.error]||ERR.server);
+function note(text,good){ const e=$('#topMsg'); e.textContent=text; e.className='err'+(good?' ok':''); }
+function el(tag,cls,text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+
+$('#login').addEventListener('submit',async e=>{
+  e.preventDefault(); const b=$('#loginBtn'); if(b.disabled) return;
+  adminPw=$('#apw').value; $('#loginErr').textContent='';
+  if(!adminPw.trim()){ $('#loginErr').textContent='Type the admin password.'; return; }
+  b.disabled=true;
+  const r=await rpc('overview'); b.disabled=false;
+  if(!r.ok){ $('#loginErr').textContent=msgFor(r); adminPw=''; return; }
+  $('#apw').value=''; $('#login').classList.add('hide'); $('#app').classList.remove('hide'); render(r);
+});
+$('#logout').onclick=()=>{ adminPw=''; data=null; pairsShown=false; $('#app').classList.add('hide'); $('#login').classList.remove('hide'); $('#apw').focus(); };
+async function refresh(msg,good){
+  const r=await rpc('overview');
+  if(!r.ok){ if(r.error==='bad_password'||r.error==='locked'){ $('#logout').click(); $('#loginErr').textContent=msgFor(r); } else note(msgFor(r)); return; }
+  render(r); if(msg) note(msg,good);
+}
+$('#refresh').onclick=()=>refresh('Updated.',true);
+async function act(action,arg,okMsg){
+  note('Working…',true);
+  const r=await rpc(action,arg);
+  if(!r.ok){ note(msgFor(r)); return r; }
+  await refresh(okMsg,true); return r;
+}
+
+function render(r){
+  data=r; const m=r.members||[], g=r.guests||[], drawn=!!r.drawn_at;
+  $('#sJoined').textContent=m.filter(x=>x.joined).length+'/'+m.length;
+  $('#sWish').textContent=m.filter(x=>x.wishes.length>=3).length+'/'+m.length;
+  $('#sPlayed').textContent=m.filter(x=>x.revealed).length+'/'+m.length;
+  $('#sGuests').textContent=g.length;
+  $('#status').textContent = drawn ? '✅ Names drawn' : '⏳ Not drawn yet';
+
+  // draw controls
+  const b=$('#drawBtns'); b.textContent='';
+  const mk=(label,cls,fn)=>{ const x=el('button',cls,label); x.type='button'; x.onclick=fn; b.appendChild(x); return x; };
+  if(!drawn){
+    mk('🎲 Start the draw','go',async ()=>{
+      const waiting=m.filter(x=>!x.joined||x.wishes.length<3).map(x=>x.name);
+      const warn=waiting.length ? '\n\nStill waiting on: '+waiting.join(', ')+'.\nYou can still draw, but their wishlists may be empty.' : '';
+      if(confirm('Draw the names now? '+m.length+' players will be matched.'+warn+'\n\nAfter the draw you cannot add or remove players.')) act('draw',{},'Names drawn! 🎉');
+    });
+  } else {
+    mk(pairsShown?'🙈 Hide pairings':'👁 Show who draws who','',()=>togglePairs());
+    mk('🔁 Draw again','red',()=>{ if(confirm('Draw again? Everyone gets a NEW person, and anyone who already unwrapped will see a different name. Only do this if nobody has played yet.')) act('draw',{force:true},'Redrawn.'); });
+    mk('↩ Undo the draw','',()=>{ if(confirm('Undo the draw? All pairings are deleted.')) act('undraw',{},'Draw undone.'); });
+  }
+  $('#drawNote').textContent = drawn
+    ? 'Each player sees their own person after winning a game. The pairings are hidden here so you keep your own surprise – open them only if you must (for example, a lost phone).'
+    : 'Everyone is matched in one big circle: nobody gets themselves, and nobody just swaps with their own Santa. Guests are not included.';
+  if(!drawn){ pairsShown=false; $('#pairsBox').classList.add('hide'); } else if(pairsShown) loadPairs(); else $('#pairsBox').classList.add('hide');
+
+  // members
+  const box=$('#members'); box.textContent='';
+  m.forEach(x=>{
+    const d=el('div','m'), h=el('div','mhead');
+    h.appendChild(el('span','mname',x.name));
+    h.appendChild(el('span','tag '+(x.joined?'y':'n'),x.joined?'✓ joined':'not joined'));
+    h.appendChild(el('span','tag '+(x.wishes.length>=3?'y':(x.joined?'w':'n')), x.wishes.length+' wish'+(x.wishes.length===1?'':'es')));
+    if(drawn) h.appendChild(el('span','tag '+(x.revealed?'y':'n'), x.revealed?'🎁 unwrapped':'not unwrapped yet'));
+    if(x.locked) h.appendChild(el('span','tag w','🔒 locked'));
+    if(x.joined){ const bt=el('button','sm','Reset PIN'); bt.type='button'; bt.onclick=()=>{ if(confirm('Reset '+x.name+"'s PIN? They are signed out everywhere and set a new PIN next time. Their santee stays the same.")) act('reset_player',{name:x.name},x.name+' can set a new PIN.'); }; h.appendChild(bt); }
+    const rm=el('button','sm','Remove'); rm.type='button'; rm.disabled=drawn; rm.title=drawn?'Undo the draw first':'';
+    rm.onclick=()=>{ if(confirm('Remove '+x.name+' from the list?')) act('remove_member',{name:x.name},x.name+' removed.'); }; h.appendChild(rm);
+    d.appendChild(h);
+    if(x.wishes.length){ const ol=el('ol','wl'); x.wishes.forEach(w=>ol.appendChild(el('li',null,w))); d.appendChild(ol); }
+    else d.appendChild(el('div','none', x.joined?'No wishlist yet.':'Has not joined yet.'));
+    box.appendChild(d);
+  });
+  if(!m.length) box.appendChild(el('div','none','No players yet – add some below.'));
+  $('#addBtn').disabled=drawn; $('#newName').disabled=drawn;
+  $('#lockNote').textContent = drawn ? 'The player list is locked while a draw exists. Undo the draw to add or remove people.' : '';
+
+  // guests
+  const gb=$('#guests'); gb.textContent='';
+  g.forEach(x=>{ const d=el('div','m'), h=el('div','mhead'); h.appendChild(el('span','mname',x.name)); h.appendChild(el('span','tag n','just for fun'));
+    const bt=el('button','sm','Remove'); bt.type='button'; bt.onclick=()=>act('remove_guest',{name:x.name},x.name+' removed.'); h.appendChild(bt); d.appendChild(h); gb.appendChild(d); });
+  if(!g.length) gb.appendChild(el('div','none','No guests yet.'));
+}
+
+async function loadPairs(){
+  const r=await rpc('pairings');
+  if(!r.ok){ note(msgFor(r)); return; }
+  const t=$('#pairsBody'); t.textContent='';
+  r.pairs.forEach(p=>{ const tr=document.createElement('tr'); tr.appendChild(el('td',null,p.giver)); tr.appendChild(el('td',null,'→ '+p.receiver)); tr.appendChild(el('td',null,p.revealed?'🎁':'')); t.appendChild(tr); });
+  $('#pairsBox').classList.remove('hide');
+}
+function togglePairs(){
+  if(pairsShown){ pairsShown=false; render(data); return; }
+  if(!confirm('Show who buys for whom?\n\nIf you are also playing, this will spoil your own surprise.')) return;
+  pairsShown=true; render(data);
+}
+$('#hidePairs').onclick=()=>{ pairsShown=false; render(data); };
+
+$('#addForm').addEventListener('submit',async e=>{ e.preventDefault(); const n=$('#newName').value.trim(); if(!n) return;
+  const r=await act('add_member',{name:n},n+' added.'); if(r&&r.ok) $('#newName').value=''; });
+$('#gpForm').addEventListener('submit',async e=>{ e.preventDefault(); const v=$('#newGp').value.trim(); if(!v) return;
+  if(!confirm('Change the group password to “'+v+'”?')) return; const r=await act('set_group_password',{password:v},'Group password changed.'); if(r&&r.ok) $('#newGp').value=''; });
+$('#apForm').addEventListener('submit',async e=>{ e.preventDefault(); const v=$('#newAp').value; if(!v) return;
+  if(!confirm('Change the admin password? You will need the new one next time.')) return;
+  const r=await rpc('set_admin_password',{password:v});
+  if(!r.ok){ note(msgFor(r)); return; } adminPw=v; $('#newAp').value=''; await refresh('Admin password changed.',true); });
+</script>
+</body>
+</html>
