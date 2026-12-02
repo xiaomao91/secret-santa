@@ -1696,7 +1696,15 @@ async function api(fn,args){ return PREVIEW ? mockApi(fn,args) : realApi(fn,args
 
 /* ===== ORGANISER PREVIEW (?preview) – a pretend copy of the whole player journey. The real names, clues and wishlists are
    loaded once with the ADMIN password (read-only); the draw, PINs, wishes, hints and gambles then live only in this tab. ===== */
-const PV={ players:[], assign:{}, me:null, guest:false, othersPlayed:false, loaded:false };
+const PV={ players:[], base:null, assign:{}, me:null, guest:false, othersPlayed:false, loaded:false, resetUI:null };
+// Start the pretend run over from scratch: new random draw, your real wishlists restored, signed out, "last player" off.
+function pvFresh(){
+  if(!PV.loaded || !PV.base) return;
+  PV.players=JSON.parse(JSON.stringify(PV.base));
+  pvDraw(); PV.me=null; PV.guest=false; PV.othersPlayed=false;
+  if(PV.resetUI) PV.resetUI();
+  store.del('ss_token'); profile=null; hintSeq++; mineSeq++; leaveGame();
+}
 function pvShuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function pvDraw(){                                               // one big loop, like the real draw
   const ids=pvShuffle(PV.players.map(p=>p.name)); PV.assign={};
@@ -1721,6 +1729,7 @@ async function mockApi(fn,a){
       if(!r.ok) return r;
       PV.players=(r.members||[]).map(m=>({ name:String(m.name), clue1:m.clue1||'', clue2:m.clue2||'', wishes:(m.wishes||[]).map(String) }));
       if(PV.players.length<2) return { error:'need_two' };
+      PV.base=JSON.parse(JSON.stringify(PV.players));
       if(!PV.loaded){ pvDraw(); PV.loaded=true; }
       return { ok:true, names:PV.players.map(p=>({ name:p.name, claimed:false })) };
     }
@@ -2046,6 +2055,7 @@ $('#switchUser').onclick=()=>busy($('#switchUser'), async ()=>{ sfx.click(); awa
 
 $('#enter').onclick = () => busy($('#enter'), async ()=>{
   startMusic(); setMuted(muted); sfx.click();
+  if(PREVIEW && PV.loaded){ pvFresh(); return goJoin(); }      // preview: every visit starts fresh
   const s=await loadMe();
   if(s==='ok') return afterSignIn();
   showGate(s==='none' ? '' : (MSG[s]||MSG.server));
@@ -2095,7 +2105,7 @@ function goBack(){
   }
 }
 $('#navBack').onclick = goBack;
-$('#navHome').onclick = () => { sfx.click(); leaveGame(); show('splash'); };
+$('#navHome').onclick = () => { sfx.click(); leaveGame(); if(PREVIEW) pvFresh(); show('splash'); };
 // phone/browser back button: step back one page inside the app instead of leaving the site
 try{ history.replaceState({s:'splash'},''); }catch(e){}
 addEventListener('popstate', e=>{
@@ -2144,11 +2154,11 @@ if(PREVIEW){
   btn('💥 Instant 3 fails','Skip the game and go to the clues as if you failed 3 times',()=>{ if(needPlayer()){ leaveGame(); startHints(false); } });
   btn('↺ New pretend draw','Start over: new random draw, signed out',async ()=>{
     if(!PV.loaded){ tell('Enter your admin password first.'); return; }
-    pvDraw(); PV.me=null; PV.guest=false; store.del('ss_token'); profile=null; hintSeq++; mineSeq++; leaveGame();
-    tell('New pretend draw made 🎲'); goJoin(); });
+    pvFresh(); tell('New pretend draw made 🎲'); goJoin(); });
   const lab=document.createElement('label'); const cb=document.createElement('input'); cb.type='checkbox';
   cb.onchange=()=>{ PV.othersPlayed=cb.checked; tell(cb.checked ? 'Now acting as the LAST player – no one is left to swap with.' : 'Back to normal – others can still be swapped with.'); };
   lab.append(cb, document.createTextNode(' Be the last player')); bar.appendChild(lab);
+  PV.resetUI=()=>{ cb.checked=false; };
   btn('✕ Exit','Leave the preview',()=>{ location.href=location.pathname; });
   btn('▾','Hide or show this bar',()=>{ bar.classList.toggle('min'); document.querySelector('#pvToggle').textContent = bar.classList.contains('min') ? '🧪' : '▾'; }, 'pvToggle');
   document.body.appendChild(bar);
