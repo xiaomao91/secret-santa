@@ -170,7 +170,21 @@
   #invite[hidden]{display:none}
   #envStage{display:flex;flex-direction:column;align-items:center;gap:22px}
   #envStage[hidden]{display:none}
-  .envWrap{position:relative;width:min(300px,76vw);aspect-ratio:3/2;cursor:pointer;animation:envFly 1.9s cubic-bezier(.35,.1,.25,1) both}
+  /* step 0 – "special delivery": the tap unlocks sound (browsers require one), so the fly-in can whoosh and jingle */
+  #envCall{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;color:#fff;border:0;background:none;cursor:pointer;font:inherit;padding:10px;animation:fadeIn .5s ease}
+  #envCall[hidden]{display:none}
+  #envCall .bellBtn{width:124px;height:124px;border-radius:50%;display:grid;place-items:center;font-size:3.7rem;
+    background:radial-gradient(circle at 35% 30%,#ff8a80,#c62828 58%,#7f1010);border:4px solid #ffd54a;animation:callRing 1.6s ease-out infinite}
+  #envCall .bellBtn i{font-style:normal;display:inline-block;animation:bellSwing 1.3s ease-in-out infinite;transform-origin:50% 12%}
+  @keyframes callRing{0%{box-shadow:0 0 0 0 rgba(255,213,74,.75),0 10px 26px rgba(0,0,0,.5)}100%{box-shadow:0 0 0 28px rgba(255,213,74,0),0 10px 26px rgba(0,0,0,.5)}}
+  @keyframes bellSwing{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(20deg)}22%{transform:rotate(-16deg)}34%{transform:rotate(10deg)}45%{transform:rotate(-5deg)}}
+  #envCall b{font-family:var(--f-title);font-size:2.05rem;color:var(--gold);text-shadow:0 2px 0 #7a1010,0 0 18px rgba(255,200,60,.35);line-height:1.1}
+  #envCall span{font-weight:600;color:#ffe59e;text-shadow:0 2px 6px #000}
+
+  /* the envelope: velvet red, gold foil, tartan liner, holly, a wax seal and a North Pole stamp */
+  .envWrap{position:relative;width:min(320px,80vw);aspect-ratio:3/2;cursor:pointer;visibility:hidden}
+  .envWrap.flying{visibility:visible;animation:envFly 1.9s cubic-bezier(.35,.1,.25,1) both}
+  .envWrap.landed,.envWrap.opened{visibility:visible}
   @keyframes envFly{0%{transform:translate(75vw,-75vh) rotate(32deg) scale(.3);opacity:0}8%{opacity:1}
     40%{transform:translate(-32vw,-28vh) rotate(-16deg) scale(.55)}72%{transform:translate(12vw,6vh) rotate(9deg) scale(.92)}
     88%{transform:translate(-2vw,-2vh) rotate(-3deg) scale(1.04)}100%{transform:none}}
@@ -178,34 +192,42 @@
   @keyframes envFloat{50%{transform:translateY(-8px) rotate(-1deg)}}
   .envWrap.opened{animation:none}
   .envWrap.gone{transition:transform .7s ease-in,opacity .7s;transform:translateY(60vh) rotate(8deg);opacity:0}
-  .env{position:absolute;inset:0;perspective:900px;filter:drop-shadow(0 14px 22px rgba(0,0,0,.55))}
-  .envBack{position:absolute;inset:0;border-radius:10px;background:linear-gradient(#8e1414,#6d0f0f)}
+  .env{position:absolute;inset:0;perspective:900px;filter:drop-shadow(0 16px 24px rgba(0,0,0,.6))}
+  .envBack{position:absolute;inset:0;border-radius:12px;
+    background:repeating-linear-gradient(0deg,rgba(12,84,44,.6) 0 7px,transparent 7px 18px),repeating-linear-gradient(90deg,rgba(12,84,44,.6) 0 7px,transparent 7px 18px),
+      repeating-linear-gradient(0deg,transparent 0 16px,rgba(255,213,74,.4) 16px 18px),repeating-linear-gradient(90deg,transparent 0 16px,rgba(255,213,74,.4) 16px 18px),#8e1414}
   .envLetter{position:absolute;left:7%;right:7%;top:6%;height:86%;z-index:2;border-radius:6px;background:linear-gradient(#fffdf3,#ffeec2);
-    box-shadow:0 2px 6px rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:9%;
-    color:#7a1010;font-family:var(--f-title);font-weight:700;font-size:1.4rem;text-align:center;line-height:1.1;
+    border:2px solid #d4a017;outline:1px solid rgba(212,160,23,.55);outline-offset:-6px;box-shadow:0 2px 6px rgba(0,0,0,.3);
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:8%;
+    color:#7a1010;font-family:var(--f-title);font-weight:700;font-size:1.45rem;text-align:center;line-height:1.1;
     transition:transform .8s cubic-bezier(.2,1.2,.4,1) .35s}
   .envLetter small{font-family:var(--f-body);font-size:.72rem;font-weight:600;color:#a0522d;margin-top:4px}
   .envWrap.opened .envLetter{transform:translateY(-58%)}
-  .envFront{position:absolute;inset:0;z-index:3;border-radius:10px;background:linear-gradient(160deg,#e53935,#b71c1c);
-    clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%)}
-  .envFront::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,transparent 0 14px,rgba(255,255,255,.08) 14px 28px)}
-  .envTrim{position:absolute;left:0;right:0;bottom:12%;height:7px;z-index:3;background:#ffd54a;opacity:.9}
+  .envFront{position:absolute;inset:0;z-index:3;border-radius:12px;clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='58' height='58'%3E%3Cg stroke='%23fff' stroke-opacity='.17' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M14 6v16M7 10l14 8M7 18l14-8'/%3E%3Cpath d='M43 34v16M36 38l14 8M36 46l14-8'/%3E%3C/g%3E%3Ccircle cx='44' cy='12' r='1.3' fill='%23fff' fill-opacity='.22'/%3E%3Ccircle cx='12' cy='44' r='1.1' fill='%23fff' fill-opacity='.2'/%3E%3C/svg%3E"),linear-gradient(160deg,#e53935,#b71c1c 55%,#7f1010)}
+  .envDeco{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none}
   .envFlap{position:absolute;left:0;right:0;top:0;height:58%;z-index:4;transform-origin:50% 0;transition:transform .6s ease-in-out;
-    background:linear-gradient(#ef5350,#c62828);clip-path:polygon(0 0,100% 0,50% 100%);border-radius:10px 10px 0 0}
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='58' height='58'%3E%3Cg stroke='%23fff' stroke-opacity='.17' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M14 6v16M7 10l14 8M7 18l14-8'/%3E%3Cpath d='M43 34v16M36 38l14 8M36 46l14-8'/%3E%3C/g%3E%3Ccircle cx='44' cy='12' r='1.3' fill='%23fff' fill-opacity='.22'/%3E%3Ccircle cx='12' cy='44' r='1.1' fill='%23fff' fill-opacity='.2'/%3E%3C/svg%3E"),linear-gradient(#ef5350,#c62828);clip-path:polygon(0 0,100% 0,50% 100%);border-radius:12px 12px 0 0}
+  .envFlap svg{position:absolute;inset:0;width:100%;height:100%}
   .envWrap.opened .envFlap{transform:rotateX(180deg);z-index:1}
-  .seal{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;z-index:5;border:0;padding:0;cursor:pointer;background:none}
-  .seal span{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font-size:1.6rem;
-    background:radial-gradient(circle at 35% 30%,#ffe082,#d4a017 60%,#9c7400);box-shadow:0 3px 8px rgba(0,0,0,.45),inset 0 0 0 4px rgba(255,255,255,.25);
-    transition:transform .6s ease-in,opacity .6s}
+  .holly{position:absolute;left:50%;top:50%;width:116px;height:58px;margin:-64px 0 0 -58px;z-index:5;pointer-events:none;transition:opacity .4s,transform .6s}
+  .envWrap.opened .holly{opacity:0;transform:translateY(34px) rotate(12deg)}
+  .seal{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;z-index:6;border:0;padding:0;cursor:pointer;background:none}
+  .seal span{position:absolute;inset:0;display:grid;place-items:center;font-size:1.9rem;color:#8a6200;text-shadow:0 1px 0 rgba(255,255,255,.55),0 -1px 0 rgba(0,0,0,.25);
+    border-radius:48% 52% 50% 46%/50% 46% 54% 50%;background:radial-gradient(circle at 35% 30%,#fff0a8,#e0b22c 45%,#b8860b 75%,#7a5800);
+    box-shadow:0 3px 8px rgba(0,0,0,.5),inset 0 0 0 5px rgba(255,255,255,.18),inset 0 0 0 7px rgba(122,88,0,.35);transition:transform .6s ease-in,opacity .6s}
   .seal .sL{clip-path:inset(0 50% 0 0)} .seal .sR{clip-path:inset(0 0 0 50%)}
   .envWrap.landed .seal{animation:sealPulse 1.4s ease-in-out infinite}
   @keyframes sealPulse{50%{transform:scale(1.12)}}
-  .envWrap.opened .seal .sL{transform:translate(-44px,64px) rotate(-70deg);opacity:0}
-  .envWrap.opened .seal .sR{transform:translate(44px,64px) rotate(70deg);opacity:0}
+  .envWrap.opened .seal .sL{transform:translate(-46px,66px) rotate(-70deg);opacity:0}
+  .envWrap.opened .seal .sR{transform:translate(46px,66px) rotate(70deg);opacity:0}
   .inviteHint{font-weight:600;color:#ffe59e;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .5s;min-height:1.4em;text-align:center}
   .inviteHint.on{opacity:1;animation:pulse 1.6s ease-in-out infinite}
   .spark{position:fixed;z-index:81;pointer-events:none;font-size:14px;animation:sparkFade .9s ease-out forwards}
+  .spark.dot{width:6px;height:6px;border-radius:50%;font-size:0}
   @keyframes sparkFade{to{transform:translateY(18px) scale(.3);opacity:0}}
+  .spark.burst{animation:burstOut 1s cubic-bezier(.2,.8,.4,1) forwards}
+  @keyframes burstOut{to{transform:translate(var(--dx),var(--dy)) scale(.35) rotate(160deg);opacity:0}}
   #inviteCard{width:min(340px,100%);padding:22px 20px 18px;border-radius:20px;color:#5a1414;text-align:center;
     background:linear-gradient(160deg,#fffbe6,#ffe8a3);box-shadow:0 0 40px rgba(255,200,60,.55),0 16px 36px rgba(0,0,0,.5);
     outline:2px dashed rgba(139,26,26,.45);outline-offset:-10px;animation:ticketIn .7s cubic-bezier(.2,1.5,.4,1)}
@@ -216,7 +238,7 @@
   #inviteCard .lock{font-size:.85rem;background:rgba(139,26,26,.08);border-radius:10px;padding:7px 10px;margin:4px 0 6px}
   #inviteSkip{position:fixed;top:12px;right:12px;z-index:82;background:rgba(8,16,32,.7);border:1px solid rgba(255,255,255,.4);color:#fff;
     border-radius:999px;padding:6px 14px;font:500 .85rem var(--f-body);cursor:pointer}
-  @media (prefers-reduced-motion:reduce){.envWrap,.envWrap.landed,.envWrap.landed .seal{animation:none}}
+  @media (prefers-reduced-motion:reduce){.envWrap,.envWrap.flying,.envWrap.landed,.envWrap.landed .seal,#envCall .bellBtn,#envCall .bellBtn i{animation:none}}
 
   /* ---------- party invitation page (after sign-in) ---------- */
   a.btn{display:inline-block;text-decoration:none}
@@ -336,14 +358,56 @@
 <!-- INVITATION ENVELOPE – flies in when the site opens; tap the seal to open. No venue details here (this page is public). -->
 <div id="invite" role="dialog" aria-label="Your invitation">
   <button id="inviteSkip" type="button">Skip ›</button>
-  <div id="envStage">
+  <button id="envCall" type="button" hidden>
+    <b>Special delivery<br>from the North Pole!</b>
+    <div class="bellBtn"><i>🔔</i></div>
+    <span>📬 Tap to receive your letter</span>
+  </button>
+  <div id="envStage" hidden>
     <div class="envWrap" id="envWrap">
       <div class="env">
         <div class="envBack"></div>
         <div class="envLetter">You're invited!<small>Secret Santa Party 🎄</small></div>
-        <div class="envFront"></div><div class="envTrim"></div>
-        <div class="envFlap"></div>
-        <button class="seal" id="seal" type="button" aria-label="Open the invitation"><span class="sL">🎄</span><span class="sR">🎄</span></button>
+        <div class="envFront"></div>
+        <svg class="envDeco" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="7" y="7" width="286" height="186" rx="8" fill="none" stroke="#ffd54a" stroke-opacity=".85" stroke-width="1.6"/>
+          <rect x="12" y="12" width="276" height="176" rx="6" fill="none" stroke="#ffd54a" stroke-opacity=".5" stroke-width="1" stroke-dasharray="2 4"/>
+          <polyline points="0,0 150,104 300,0" fill="none" stroke="#ffd54a" stroke-width="2.2"/>
+          <!-- North Pole stamp -->
+          <g transform="translate(236,124)">
+            <rect x="0" y="0" width="46" height="54" fill="#fff8e1" stroke="#fff8e1" stroke-width="5" stroke-dasharray="2.6 2.6"/>
+            <rect x="4" y="4" width="38" height="46" fill="#1b5e20"/>
+            <path d="M23 10 L32 24 H27 L34 36 H12 L19 24 H14 Z" fill="#43a047" stroke="#a5d6a7" stroke-width=".7"/>
+            <rect x="21" y="36" width="4" height="5" fill="#6d4c41"/>
+            <polygon points="23,6 24.3,9.4 28,9.6 25.1,11.8 26.1,15.3 23,13.3 19.9,15.3 20.9,11.8 18,9.6 21.7,9.4" fill="#ffd54a"/>
+            <circle cx="19" cy="22" r="1.4" fill="#ff5252"/><circle cx="26" cy="29" r="1.4" fill="#ffd54a"/><circle cx="18" cy="32" r="1.4" fill="#40c4ff"/><circle cx="28" cy="20" r="1.2" fill="#ff80ab"/>
+            <text x="23" y="47" text-anchor="middle" font-size="5.2" font-weight="700" fill="#ffd54a" font-family="Fredoka,Segoe UI,sans-serif">NORTH POLE</text>
+          </g>
+          <!-- postmark -->
+          <g fill="none" stroke="#ffecb3" stroke-opacity=".75" stroke-width="1.3">
+            <circle cx="226" cy="150" r="17"/><circle cx="226" cy="150" r="12.5" stroke-dasharray="1.5 2"/>
+            <path d="M160 140 q6 -4 12 0 t12 0 t12 0 t12 0"/><path d="M160 147 q6 -4 12 0 t12 0 t12 0 t12 0"/><path d="M160 154 q6 -4 12 0 t12 0 t12 0 t12 0"/>
+          </g>
+          <text x="226" y="148" text-anchor="middle" font-size="5" font-weight="700" fill="#ffecb3" fill-opacity=".85" font-family="Fredoka,Segoe UI,sans-serif">SANTA</text>
+          <text x="226" y="155" text-anchor="middle" font-size="5" font-weight="700" fill="#ffecb3" fill-opacity=".85" font-family="Fredoka,Segoe UI,sans-serif">MAIL ★</text>
+          <!-- handwriting -->
+          <text x="24" y="156" font-size="21" font-weight="700" fill="#ffe9a8" font-family="Mountains of Christmas,Segoe Script,cursive">To: You ♥</text>
+          <path d="M24 163 Q80 158 136 163" fill="none" stroke="#ffe9a8" stroke-opacity=".6" stroke-width="1.2"/>
+          <text x="25" y="178" font-size="9" fill="#ffe9a8" fill-opacity=".9" font-family="Fredoka,Segoe UI,sans-serif">From: the North Pole 🎄</text>
+        </svg>
+        <div class="envFlap"><svg viewBox="0 0 300 116" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="0,0 150,116 300,0" fill="none" stroke="#ffd54a" stroke-width="4"/>
+          <polyline points="14,0 150,100 286,0" fill="none" stroke="#ffd54a" stroke-opacity=".5" stroke-width="1" stroke-dasharray="2 4"/>
+        </svg></div>
+        <svg class="holly" viewBox="0 0 116 58" aria-hidden="true">
+          <g fill="#1b5e20" stroke="#0b3d16" stroke-width="1.2" stroke-linejoin="round">
+            <path transform="translate(4,22) rotate(-20) scale(1.25)" d="M0 10 Q6 1 10 6 Q14 -1 18 6 Q22 -1 26 6 Q30 1 36 10 Q30 19 26 14 Q22 21 18 14 Q14 21 10 14 Q6 19 0 10Z"/>
+            <path transform="translate(66,8) rotate(20) scale(1.25)" d="M0 10 Q6 1 10 6 Q14 -1 18 6 Q22 -1 26 6 Q30 1 36 10 Q30 19 26 14 Q22 21 18 14 Q14 21 10 14 Q6 19 0 10Z"/>
+          </g>
+          <g stroke="#7f0000" stroke-width=".8"><circle cx="51" cy="24" r="5.5" fill="#d50000"/><circle cx="62" cy="22" r="5.5" fill="#e53935"/><circle cx="57" cy="31" r="5.5" fill="#c62828"/></g>
+          <g fill="#fff" fill-opacity=".7"><circle cx="49.5" cy="22.3" r="1.5"/><circle cx="60.5" cy="20.3" r="1.5"/><circle cx="55.5" cy="29.3" r="1.5"/></g>
+        </svg>
+        <button class="seal" id="seal" type="button" aria-label="Open the invitation"><span class="sL">❄</span><span class="sR">❄</span></button>
       </div>
     </div>
     <div class="inviteHint" id="inviteHint">👆 Tap the seal to open your invitation</div>
@@ -729,6 +793,17 @@ function tone(f,t,d,type='sine',v=.2,f2=null){
   g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.0001,t+d);
   o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t+d+.02);
 }
+// ---- envelope sound helpers ----
+function sfxNoise(t,dur){ const s=actx.createBufferSource(); s.buffer=noiseBuf; s.loop=true; s.start(t); s.stop(t+dur+.05); return s; }
+function sfxPan(p){ if(!actx.createStereoPanner) return null; const n=actx.createStereoPanner(); n.pan.value=p; return n; }
+function bellHit(t,v,dest){                                     // one tiny sleigh bell: a metallic ping plus a shimmer
+  const o=actx.createOscillator(), g=actx.createGain(); o.type='sine'; o.frequency.value=3600+Math.random()*1800;
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.003); g.gain.exponentialRampToValueAtTime(.0001,t+.09);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t+.1);
+  const s=sfxNoise(t,.06), f=actx.createBiquadFilter(), g2=actx.createGain(); f.type='highpass'; f.frequency.value=7000;
+  g2.gain.setValueAtTime(.0001,t); g2.gain.exponentialRampToValueAtTime(v*1.4,t+.002); g2.gain.exponentialRampToValueAtTime(.0001,t+.06);
+  s.connect(f); f.connect(g2); g2.connect(dest);
+}
 const ok = () => actx && !muted;
 const sfx = {
   click(){ if(!ok())return; pluck(988,actx.currentTime,.25,sfxBus,.35); },
@@ -809,6 +884,32 @@ const sfx = {
   },
   win(){   if(!ok())return; const t=actx.currentTime; [523,659,784,1046,1318].forEach((f,i)=>pluck(f,t+i*.09,.3,sfxBus,.8)); },
   fail(){  if(!ok())return; const t=actx.currentTime; [392,330,262].forEach((f,i)=>tone(f,t+i*.14,.3,'triangle',.18)); },
+  bell(){ if(!ok())return; const t=actx.currentTime;          // handbell "ding" when the letter is called
+    pluck(1318,t,.3,sfxBus,1.4); pluck(2637,t,.1,sfxBus,1.1); for(let j=0;j<4;j++) bellHit(t+j*.03,.06,sfxBus); },
+  envFly(){ if(!ok())return; const t=actx.currentTime+.02, D=1.8; // whoosh rushing past (right → left → centre) + sleigh bells
+    const s=sfxNoise(t,D), f=actx.createBiquadFilter(), g=actx.createGain(), pan=sfxPan(.8);
+    f.type='bandpass'; f.Q.value=1.1;
+    f.frequency.setValueAtTime(320,t); f.frequency.exponentialRampToValueAtTime(2400,t+.75); f.frequency.exponentialRampToValueAtTime(700,t+1.25);
+    f.frequency.exponentialRampToValueAtTime(1500,t+1.55); f.frequency.exponentialRampToValueAtTime(400,t+D);
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.55,t+.6); g.gain.exponentialRampToValueAtTime(.2,t+1.2);
+    g.gain.exponentialRampToValueAtTime(.35,t+1.5); g.gain.exponentialRampToValueAtTime(.0001,t+D);
+    s.connect(f); f.connect(g);
+    if(pan){ pan.pan.setValueAtTime(.8,t); pan.pan.linearRampToValueAtTime(-.6,t+.8); pan.pan.linearRampToValueAtTime(.3,t+1.4); pan.pan.linearRampToValueAtTime(0,t+D); g.connect(pan); pan.connect(sfxBus); }
+    else g.connect(sfxBus);
+    for(let k=0;k<16;k++){ const tt=t+k*.105, v=.05+.04*Math.sin(k/15*Math.PI); for(let j=0;j<3;j++) bellHit(tt+j*.018+Math.random()*.01,v,sfxBus); } },
+  envLand(){ if(!ok())return; const t=actx.currentTime;        // soft thump + paper flap + a twinkle
+    tone(150,t,.2,'sine',.45,55);
+    const s=sfxNoise(t,.14), f=actx.createBiquadFilter(), g=actx.createGain(); f.type='lowpass'; f.frequency.value=1400;
+    g.gain.setValueAtTime(.3,t); g.gain.exponentialRampToValueAtTime(.0001,t+.14); s.connect(f); f.connect(g); g.connect(sfxBus);
+    [1568,2093,2637].forEach((fr,i)=>pluck(fr,t+.08+i*.07,.2,sfxBus,.9)); },
+  sealCrack(){ if(!ok())return; const t=actx.currentTime;      // the wax seal snapping
+    [0,.045].forEach((d,i)=>{ const s=sfxNoise(t+d,.06), f=actx.createBiquadFilter(), g=actx.createGain(); f.type='bandpass'; f.frequency.value=i?3200:2200; f.Q.value=2.5;
+      g.gain.setValueAtTime(.0001,t+d); g.gain.exponentialRampToValueAtTime(.9,t+d+.002); g.gain.exponentialRampToValueAtTime(.0001,t+d+.05); s.connect(f); f.connect(g); g.connect(sfxBus); });
+    tone(700,t,.06,'square',.06,250); },
+  letterSlide(){ if(!ok())return; const t=actx.currentTime, D=.6;  // paper sliding out
+    const s=sfxNoise(t,D), f=actx.createBiquadFilter(), g=actx.createGain();
+    f.type='bandpass'; f.Q.value=.9; f.frequency.setValueAtTime(1100,t); f.frequency.exponentialRampToValueAtTime(3600,t+D);
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.22,t+.12); g.gain.exponentialRampToValueAtTime(.0001,t+D); s.connect(f); f.connect(g); g.connect(sfxBus); },
   open(){  if(!ok())return; const t=actx.currentTime; [784,988,1175,1568,1976,2349,3136].forEach((f,i)=>pluck(f,t+i*.07,.26,sfxBus,.9)); }
 };
 
@@ -2413,37 +2514,81 @@ if(PREVIEW){
   tell('🧪 Preview mode – nothing you do here is saved.');
 }
 
-/* ----- invitation envelope: flies in on open, tap the seal, the letter slides out, then the invitation card ----- */
+/* ----- invitation envelope: "special delivery" tap (unlocks sound) → flies in with whoosh + sleigh bells → lands →
+   tap the wax seal → it cracks, the flap opens, the letter slides out → invitation card ----- */
 (function(){
-  const ov=$('#invite'), wrap=$('#envWrap'), hint=$('#inviteHint'), card=$('#inviteCard');
+  const ov=$('#invite'), wrap=$('#envWrap'), hint=$('#inviteHint'), card=$('#inviteCard'), call=$('#envCall'), stageEl=$('#envStage');
   const reduce=window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let stage='fly', sparkT=null;
+  let stage='wait', sparkT=null, landT=null;
+  const timers=[]; const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+  const SP=['✨','⭐','❄️','✦','❄️'], DOTS=['#ffd54a','#ff5252','#fff','#69f0ae'];
   function spark(){
     const r=wrap.getBoundingClientRect(); if(!r.width) return;
-    const s=document.createElement('div'); s.className='spark'; s.textContent=['✨','⭐','❄️','✦'][Math.floor(Math.random()*4)];
+    const s=document.createElement('div'); s.className='spark';
+    if(Math.random()<.35){ s.classList.add('dot'); s.style.background=DOTS[Math.floor(Math.random()*DOTS.length)]; }
+    else s.textContent=SP[Math.floor(Math.random()*SP.length)];
     s.style.left=(r.left+r.width*(.15+Math.random()*.7))+'px'; s.style.top=(r.top+r.height*(.3+Math.random()*.6))+'px';
     document.body.appendChild(s); setTimeout(()=>s.remove(),950);
   }
-  if(!reduce) sparkT=setInterval(spark,70);
-  function land(){ if(stage!=='fly') return; stage='landed'; clearInterval(sparkT); wrap.classList.add('landed'); hint.classList.add('on'); }
+  function burst(){                                               // snowflakes and stars pop out when it lands
+    const r=wrap.getBoundingClientRect(); if(!r.width) return;
+    for(let i=0;i<18;i++){
+      const s=document.createElement('div'); s.className='spark burst'; s.textContent=SP[i%SP.length];
+      const a=i/18*Math.PI*2, d=110+Math.random()*70;
+      s.style.left=(r.left+r.width/2)+'px'; s.style.top=(r.top+r.height/2)+'px';
+      s.style.setProperty('--dx',Math.cos(a)*d+'px'); s.style.setProperty('--dy',Math.sin(a)*d*.75+'px');
+      document.body.appendChild(s); setTimeout(()=>s.remove(),1050);
+    }
+  }
+  function duck(){                                                // turn the music down while the envelope sings
+    if(!actx || !musicBus) return; const t=actx.currentTime;
+    musicBus.gain.cancelScheduledValues(t); musicBus.gain.setTargetAtTime(.25,t,.08); musicBus.gain.setTargetAtTime(.85,t+2.6,.5);
+  }
+  function fly(){
+    if(stage!=='wait' && stage!=='call') return;
+    stage='fly'; call.hidden=true; stageEl.hidden=false;
+    if(reduce){ return land(); }
+    duck(); sfx.envFly();
+    wrap.classList.add('flying');
+    sparkT=setInterval(spark,70);
+    landT=setTimeout(land,2050);                                  // in case the animation event never fires
+  }
+  function land(){
+    if(stage!=='fly') return;
+    stage='landed'; clearInterval(sparkT); clearTimeout(landT);
+    wrap.classList.remove('flying'); wrap.classList.add('landed'); hint.classList.add('on');
+    sfx.envLand(); if(!reduce) burst();
+  }
   wrap.addEventListener('animationend',e=>{ if(e.animationName==='envFly') land(); });
-  setTimeout(land, reduce ? 50 : 2100);                            // in case the animation event never fires
   function open(){
-    if(stage!=='fly' && stage!=='landed') return;
-    land(); stage='opening'; hint.classList.remove('on');
-    wrap.classList.remove('landed'); wrap.classList.add('opened'); sfx.open();
-    setTimeout(()=>wrap.classList.add('gone'), 1350);
-    setTimeout(()=>{ if(stage!=='opening') return; $('#envStage').hidden=true; card.hidden=false; stage='card'; sfx.win(); confetti(); $('#inviteGo').focus(); }, 1800);
+    if(stage==='fly') land();
+    if(stage!=='landed') return;
+    stage='opening'; hint.classList.remove('on');
+    wrap.classList.remove('landed'); wrap.classList.add('opened');
+    sfx.sealCrack(); later(()=>sfx.letterSlide(),330); later(()=>sfx.open(),850);
+    later(()=>wrap.classList.add('gone'), 1350);
+    later(()=>{ if(stage!=='opening') return; stageEl.hidden=true; card.hidden=false; stage='card'; sfx.win(); confetti(); $('#inviteGo').focus(); }, 1800);
   }
   wrap.addEventListener('click', open);
+  // the first tap anywhere (or on the bell) is what lets the browser play sound
+  ov.addEventListener('click', e=>{
+    if(stage!=='call' || (e.target.closest && e.target.closest('#inviteSkip'))) return;
+    sfx.bell(); fly();
+  });
+  function start(){
+    if(stage!=='wait') return;
+    if(actx && actx.state==='running') fly();                     // sound already allowed: fly straight in
+    else { stage='call'; call.hidden=false; }
+  }
+  setTimeout(start, 280);
   function close(go){
     if(stage==='closed') return;
-    stage='closed'; clearInterval(sparkT); ov.classList.add('bye');
+    stage='closed'; clearInterval(sparkT); clearTimeout(landT); timers.forEach(clearTimeout); ov.classList.add('bye');
     setTimeout(()=>{ ov.hidden=true; }, 520);
     if(go) $('#enter').click();
   }
   $('#inviteGo').onclick=()=>close(true);
-  $('#inviteSkip').onclick=()=>close(false);
+  $('#inviteSkip').onclick=e=>{ e.stopPropagation(); close(false); };
   window.__invite={ get stage(){ return stage; } };                // read-only peek, used by the automated tests
 })();
 
