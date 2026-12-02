@@ -142,6 +142,23 @@
   .clue p{margin:5px 0 0;font-size:1.08rem;font-weight:600;line-height:1.35;opacity:1}
   .hintBtns{display:flex;flex-direction:column;align-items:center}
   #hintCount{font-family:var(--f-title);font-weight:700;font-size:2rem;color:var(--gold);margin-top:12px;text-shadow:0 2px 0 #7a1010}
+  /* organiser preview bar: one slim row along the bottom that scrolls sideways, so it never covers the page */
+  #pvBar{position:fixed;left:6px;right:6px;bottom:6px;z-index:60;
+    display:flex;flex-wrap:nowrap;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:6px 8px;border-radius:14px;
+    background:rgba(74,20,140,.95);border:2px solid #ffd54a;box-shadow:0 6px 20px rgba(0,0,0,.5);font:500 .78rem var(--f-body);color:#fff}
+  #pvBar::-webkit-scrollbar{display:none}
+  #pvBar>*{flex:none;white-space:nowrap}
+  #pvBar b{color:#ffd54a;letter-spacing:.03em}
+  #pvBar button{font:600 .76rem var(--f-body);color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.5);
+    border-radius:999px;padding:5px 10px;cursor:pointer}
+  #pvBar button:hover{background:rgba(255,255,255,.28)}
+  #pvBar label{display:flex;gap:4px;align-items:center;cursor:pointer}
+  #pvMsg{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:61;max-width:calc(100% - 24px);
+    background:rgba(20,10,40,.95);border:1px solid #ffd54a;color:#ffe59e;border-radius:10px;padding:6px 12px;font:500 .82rem var(--f-body);text-align:center}
+  #pvMsg:empty{display:none}
+  #pvBar.min>*:not(#pvToggle){display:none}
+  #pvBar.min{left:auto}
+  body.pv .screen{padding-bottom:68px}
   #mine .ticket{margin:10px auto 0}
   #mineWho{white-space:normal;word-break:break-word}
   #mineMoreHead{margin-top:12px}
@@ -1652,13 +1669,19 @@ function confetti(){
 // the player's session token, or the admin password before doing anything. Player names are not stored in this file.
 const SS_URL='https://ppnwxqacmqkxmntbcqrd.supabase.co';
 const SS_KEY='sb_publishable_uE1Aj2X-OsWtoBvvjmiH3w_3trHJfuo';
-const store={
+const PREVIEW=/[?&]preview\b/.test(location.search);           // organiser preview: see the ORGANISER PREVIEW block
+const memStore={};
+const store = PREVIEW ? {
+  get(k){ return Object.prototype.hasOwnProperty.call(memStore,k) ? memStore[k] : null; },
+  set(k,v){ memStore[k]=String(v); },
+  del(k){ delete memStore[k]; }
+} : {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
   del(k){ try{ localStorage.removeItem(k); }catch(e){} }
 };
-store.del('ss_profile'); store.del('ss_ok');                      // leftovers from the offline demo
-async function api(fn,args){
+if(!PREVIEW){ store.del('ss_profile'); store.del('ss_ok'); }       // leftovers from the offline demo
+async function realApi(fn,args){
   let res;
   try{
     res=await fetch(SS_URL+'/rest/v1/rpc/'+fn,{ method:'POST',
@@ -1668,6 +1691,80 @@ async function api(fn,args){
   if(!res.ok) return { error:'server', status:res.status };
   try{ const j=await res.json(); return (j && typeof j==='object') ? j : { error:'server' }; }
   catch(e){ return { error:'server' }; }
+}
+async function api(fn,args){ return PREVIEW ? mockApi(fn,args) : realApi(fn,args); }
+
+/* ===== ORGANISER PREVIEW (?preview) – a pretend copy of the whole player journey. The real names, clues and wishlists are
+   loaded once with the ADMIN password (read-only); the draw, PINs, wishes, hints and gambles then live only in this tab. ===== */
+const PV={ players:[], assign:{}, me:null, guest:false, othersPlayed:false, loaded:false };
+function pvShuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function pvDraw(){                                               // one big loop, like the real draw
+  const ids=pvShuffle(PV.players.map(p=>p.name)); PV.assign={};
+  ids.forEach((g,i)=>{ PV.assign[g]={ receiver:ids[(i+1)%ids.length], hinted:false, canGamble:false, gambled:false, revealed:false }; });
+}
+const pvP=n=>PV.players.find(p=>p.name===n);
+function pvPartner(me){                                          // same swap rules as the real database
+  if(PV.othersPlayed) return null;
+  const a=PV.assign[me];
+  const c=Object.keys(PV.assign).filter(g=>{ const b=PV.assign[g]; return g!==me && !b.hinted && !b.revealed && b.receiver!==me && a.receiver!==g; });
+  return c.length ? c[Math.floor(Math.random()*c.length)] : null;
+}
+const pvToken=()=>'preview-'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+async function mockApi(fn,a){
+  a=a||{};
+  const me=PV.me, mine=(me && !PV.guest) ? PV.assign[me] : null;  // who is asking is fixed at the moment of the call
+  await new Promise(r=>setTimeout(r,150));                        // feel like a real network call
+  const santee=x=>({ ok:true, santee:x.receiver, wishes:(pvP(x.receiver).wishes||[]).slice(), gambled:x.gambled });
+  switch(fn){
+    case 'ss_names': {
+      const r=await realApi('ss_admin',{ p_admin_pw:a.p_group_pw, p_action:'overview', p_arg:{} });
+      if(!r.ok) return r;
+      PV.players=(r.members||[]).map(m=>({ name:String(m.name), clue1:m.clue1||'', clue2:m.clue2||'', wishes:(m.wishes||[]).map(String) }));
+      if(PV.players.length<2) return { error:'need_two' };
+      if(!PV.loaded){ pvDraw(); PV.loaded=true; }
+      return { ok:true, names:PV.players.map(p=>({ name:p.name, claimed:false })) };
+    }
+    case 'ss_claim':
+      if(!/^\d{4}$/.test(a.p_pin||'')) return { error:'bad_pin_format' };
+      if(!pvP(a.p_name)) return { error:'unknown_name' };
+      PV.me=a.p_name; PV.guest=false; return { ok:true, token:pvToken(), name:PV.me, first_time:true };
+    case 'ss_join_guest': {
+      const n=String(a.p_nick||'').trim();
+      if(!n || n.length>20) return { error:'bad_nick' };
+      if(PV.players.some(p=>p.name.toLowerCase()===n.toLowerCase())) return { error:'name_taken' };
+      PV.me=n; PV.guest=true; return { ok:true, token:pvToken(), name:n };
+    }
+    case 'ss_me':
+      if(!me) return { error:'bad_token' };
+      return { ok:true, name:me, guest:PV.guest, wishes:PV.guest ? [] : pvP(me).wishes.slice(), drawn:true,
+               revealed:!!(mine&&mine.revealed), hinted:!!(mine&&mine.hinted&&!mine.revealed), members:PV.players.map(p=>p.name) };
+    case 'ss_save_wishes': {
+      if(!me) return { error:'bad_token' }; if(PV.guest) return { error:'guest' };
+      const w=(Array.isArray(a.p_wishes)?a.p_wishes:[]).map(x=>String(x).trim()).filter(Boolean);
+      if(w.length>5) return { error:'too_many' }; if(w.some(x=>x.length>60)) return { error:'too_long' }; if(w.length<3) return { error:'need_three' };
+      pvP(me).wishes=w; return { ok:true, wishes:w };
+    }
+    case 'ss_hint': {
+      if(!me) return { error:'bad_token' }; if(PV.guest) return { error:'guest' };
+      if(mine.revealed) return { error:'already_revealed' };
+      if(!mine.hinted){ mine.hinted=true; mine.canGamble=!!a.p_won; }   // first result counts, as in the real game
+      const r=pvP(mine.receiver);
+      return { ok:true, clue1:r.clue1||null, clue2:r.clue2||null, can_gamble:mine.canGamble && !mine.gambled, swap_possible:!!pvPartner(me) };
+    }
+    case 'ss_gamble': {
+      if(!me) return { error:'bad_token' }; if(PV.guest) return { error:'guest' };
+      if(mine.revealed) return { error:'already_revealed' };
+      if(!mine.hinted || !mine.canGamble || mine.gambled) return { error:'no_gamble' };
+      const b=pvPartner(me); if(!b) return { error:'no_partner' };
+      const old=mine.receiver; mine.receiver=PV.assign[b].receiver; PV.assign[b].receiver=old;
+      mine.gambled=true; mine.revealed=true; return santee(mine);
+    }
+    case 'ss_reveal':
+      if(!me) return { error:'bad_token' }; if(PV.guest) return { error:'guest' };
+      mine.revealed=true; return santee(mine);
+    case 'ss_logout': PV.me=null; PV.guest=false; return { ok:true };
+  }
+  return { error:'server' };
 }
 const MSG={
   network:"Can't reach Santa's workshop 📡 Check your internet and try again.",
@@ -1699,7 +1796,11 @@ async function loadMe(){
 }
 function afterSignIn(){ (profile.guest || profile.wishes.length>=3) ? goBrief() : goWish(); }
 function showGate(msg){ $('#pwErr').textContent = msg || ''; show('gate'); setTimeout(()=>$('#pw').focus(),60); }
-async function signOut(){ const t=token(); store.del('ss_token'); profile=null; if(t) await api('ss_logout',{ p_token:t }); }
+async function signOut(){
+  const t=token(); store.del('ss_token'); profile=null;
+  mineSeq++; hintSeq++;                                            // ignore late replies meant for the previous player
+  if(t) await api('ss_logout',{ p_token:t });
+}
 
 // 1) group password
 $('#gateForm').addEventListener('submit', e=>{
@@ -1913,6 +2014,7 @@ $('#hintGamble').onclick=()=>busy($('#hintGamble'), async ()=>{
 let mineSeq=0;
 function goMine(){
   if(!profile || profile.guest || !profile.revealed){ profile ? goBrief() : show('splash'); return; }
+  $('#mineTicket').hidden=true; $('#mineWho').textContent='';      // never flash a previous player's Santee while loading
   show('mine'); return loadMine();
 }
 async function loadMine(){
@@ -2020,6 +2122,39 @@ function pos(e){ const r=canvas.getBoundingClientRect(); return { x:(e.clientX-r
 canvas.addEventListener('pointerdown', e => { e.preventDefault(); if(state!=='playing') return; const p=pos(e); cur.press(p.x,p.y); });
 canvas.addEventListener('pointermove', e => { if(cur && cur.aim) cur.aim=pos(e); });
 addEventListener('keydown', e => { if(e.code==='Space' && state==='playing' && cur===flappy){ e.preventDefault(); cur.press(); } });
+
+/* ----- organiser preview: wording + tool bar ----- */
+if(PREVIEW){
+  document.title='🧪 Preview – '+document.title;
+  MSG.bad_password='Wrong admin password 🔐';
+  MSG.locked='Too many wrong tries 🔒 Wait a few minutes, then try again.';
+  MSG.need_two='Add at least 2 players on the admin page first.';
+  $('#gate h2').textContent='Organiser preview 🧪';
+  $('#gate p').textContent='Enter your ADMIN password. It only loads the names, clues and wishlists – nothing is saved and the real draw is not touched.';
+  $('#pw').placeholder='Admin password';
+  document.body.classList.add('pv');
+  const bar=document.createElement('div'); bar.id='pvBar';
+  const btn=(label,title,fn,id)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=label; b.title=title; if(id) b.id=id; b.onclick=fn; bar.appendChild(b); return b; };
+  const msg=document.createElement('div'); msg.id='pvMsg'; msg.setAttribute('role','status');
+  const tell=t=>{ msg.textContent=t; clearTimeout(tell.t); tell.t=setTimeout(()=>msg.textContent='',4000); };
+  const head=document.createElement('b'); head.textContent='🧪 PREVIEW'; head.title='Nothing is saved – the real draw is not touched'; bar.appendChild(head);
+  const needPlayer=()=>{ if(!profile){ tell('Sign in as a player first (Enter the Workshop).'); return false; }
+                        if(profile.guest){ tell('Guests have no Santee – switch to a player name.'); return false; } return true; };
+  btn('🏆 Instant win','Skip the game and go to the clues as a winner',()=>{ if(needPlayer()){ leaveGame(); startHints(true); } });
+  btn('💥 Instant 3 fails','Skip the game and go to the clues as if you failed 3 times',()=>{ if(needPlayer()){ leaveGame(); startHints(false); } });
+  btn('↺ New pretend draw','Start over: new random draw, signed out',async ()=>{
+    if(!PV.loaded){ tell('Enter your admin password first.'); return; }
+    pvDraw(); PV.me=null; PV.guest=false; store.del('ss_token'); profile=null; hintSeq++; mineSeq++; leaveGame();
+    tell('New pretend draw made 🎲'); goJoin(); });
+  const lab=document.createElement('label'); const cb=document.createElement('input'); cb.type='checkbox';
+  cb.onchange=()=>{ PV.othersPlayed=cb.checked; tell(cb.checked ? 'Now acting as the LAST player – no one is left to swap with.' : 'Back to normal – others can still be swapped with.'); };
+  lab.append(cb, document.createTextNode(' Be the last player')); bar.appendChild(lab);
+  btn('✕ Exit','Leave the preview',()=>{ location.href=location.pathname; });
+  btn('▾','Hide or show this bar',()=>{ bar.classList.toggle('min'); document.querySelector('#pvToggle').textContent = bar.classList.contains('min') ? '🧪' : '▾'; }, 'pvToggle');
+  document.body.appendChild(bar);
+  document.body.appendChild(msg);
+  tell('🧪 Preview mode – nothing you do here is saved.');
+}
 
 /* =====================  MAIN LOOP  ===================== */
 function loop(t){
