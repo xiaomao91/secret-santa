@@ -212,9 +212,19 @@
   .tdGnome{right:-4px;width:70px;bottom:-6px;animation:gnomeBob 3.6s ease-in-out infinite;transform-origin:50% 100%}
   @keyframes gnomeBob{50%{transform:scaleY(.94) translateY(2px)}}
   #brief{gap:0}
+  /* phones: a "Next step" chip in the card that scrolls down to the note */
+  .todoPeek{display:flex;align-items:center;gap:8px;width:100%;margin:2px 0 4px;padding:9px 12px;border-radius:12px;cursor:pointer;text-align:left;
+    background:linear-gradient(170deg,#fffbd0,#fff176);color:#4e342e;border:0;font:500 .86rem var(--f-body);box-shadow:0 4px 10px rgba(0,0,0,.35);rotate:-1deg}
+  .todoPeek .pk{font-size:1.2rem;flex:none}
+  .todoPeek .tx{flex:1;line-height:1.3}
+  .todoPeek b{color:#b71c1c}
+  .todoPeek .dn{flex:none;font-size:.74rem;font-weight:700;color:#b71c1c;white-space:nowrap;animation:peekDown 1.2s ease-in-out infinite}
+  @keyframes peekDown{50%{transform:translateY(3px)}}
+  @media (prefers-reduced-motion:reduce){.todoPeek .dn{animation:none}}
   /* wide screens: pin the note on the left, next to the card */
   @media (min-width:1100px) and (min-height:720px){
     .todo{position:absolute;left:max(28px,calc(50% - 570px));top:50%;margin:0;transform:translateY(-46%)}
+    .todoPeek{display:none}
   }
   @media (prefers-reduced-motion:reduce){.todo,.todoSanta,.tdGinger,.tdGinger .wave,.tdDeer,.tdGnome,.todo li .ic{animation:none!important}}
 
@@ -681,6 +691,7 @@
     <h2 id="briefTitle"></h2>
     <div class="saved" id="briefSaved"></div>
     <p id="briefMsg"></p>
+    <button class="todoPeek" id="todoPeek" type="button" aria-label="Show Santa's to-do list"><span class="pk">📝</span><span class="tx"><b>Next:</b> <span id="todoPeekTxt"></span></span><span class="dn">Santa's list ▾</span></button>
     <button class="btn alt big" type="button" id="briefHint" hidden>🔎 Back to my clues</button>
     <button class="btn alt big" type="button" id="briefMine" hidden>🎁 My Secret Santee</button>
     <button class="btn big" type="button" id="briefGo">🎮 Let's play!</button>
@@ -2365,12 +2376,12 @@ function renderTodo(){
             : 'Happy shopping! 🛍️ See you at the party!';
   }
   // the first unfinished step is "now" (or "waiting" for the draw); everything after it is still to do
-  let found=false;
+  let found=false; $('#todoPeekTxt').textContent='All done – see you at the party! 🎉';
   const ol=$('#todoList'); ol.textContent='';
   steps.forEach(s=>{
     let cls, ic;
     if(s.done){ cls='done'; ic='✔'; }
-    else if(!found){ found=true; cls = s.wait ? 'wait' : 'now'; ic = s.wait ? '⏳' : '👉'; }
+    else if(!found){ found=true; cls = s.wait ? 'wait' : 'now'; ic = s.wait ? '⏳' : '👉'; $('#todoPeekTxt').textContent=(s.wait?'⏳ ':'')+s.title; }
     else { cls='todoItem'; ic='○'; }
     const li=document.createElement('li'); li.className=cls; li.dataset.step=s.id;
     const i=document.createElement('span'); i.className='ic'; i.textContent=ic;
@@ -2378,6 +2389,12 @@ function renderTodo(){
     const sm=document.createElement('small'); sm.textContent=s.sub; t.append(b,sm);
     li.append(i,t); ol.appendChild(li);
   });
+  $('#todoPeek').onclick=()=>{ sfx.click();
+    const sc=$('#brief'), n=$('#todo'), top=n.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-150;  // leave room for Santa and his bubble below the Back/Home buttons
+    const smooth=!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const want=Math.max(0,Math.min(top, sc.scrollHeight-sc.clientHeight)), from=sc.scrollTop;
+    sc.scrollTo({ top:want, behavior: smooth ? 'smooth' : 'auto' });
+    setTimeout(()=>{ if(Math.abs(sc.scrollTop-from)<2 && Math.abs(want-from)>2) sc.scrollTop=want; }, 700); };   // some browsers ignore smooth scrolling
   $('#todoTips').textContent='🔊 Music: top right · ← Back & 🏠 Home: top left · Forgot your PIN? Ask Santa to reset it.';
   const bub=$('#todoBubble'); bub.textContent=todoSay;
 }
