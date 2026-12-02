@@ -44,6 +44,7 @@
   .hide{display:none!important}
   a.btnlink{display:inline-block;text-decoration:none;font-weight:600;color:#fff;border:2px solid #fff;background:linear-gradient(#7e57c2,#4a148c);border-radius:12px;padding:9px 14px}
   .note{font-size:.85rem;opacity:.8;margin:8px 0 0;line-height:1.4}
+  #partyForm input{margin-top:8px}
   .passRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
   .passSt{font-size:.86rem;opacity:.85;flex-basis:100%}
   .passSt.ok{color:#9cffb7;opacity:1}
@@ -89,6 +90,18 @@
         <table class="pairs"><thead><tr><th>Santa</th><th>buys for</th><th></th></tr></thead><tbody id="pairsBody"></tbody></table>
         <div class="row" style="margin-top:10px"><button id="hidePairs">🙈 Hide pairings</button></div>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>🏠 Party details</h2>
+      <p class="note" style="margin-top:0">Shown on each person's 💌 Party invitation after they sign in – never on the public page. Leave a box empty to hide it.</p>
+      <form id="partyForm" autocomplete="off">
+        <input id="pfVenue" maxlength="80" placeholder="Venue name – e.g. My place" aria-label="Venue name">
+        <input id="pfAddr" maxlength="200" placeholder="Address (used for the Google Maps and Waze buttons)" aria-label="Address">
+        <input id="pfWhen" maxlength="80" placeholder="When – e.g. Sat 20 Dec, 7:00 pm" aria-label="When">
+        <input id="pfNote" maxlength="300" placeholder="Good to know – e.g. parking, unit number, what to bring" aria-label="Note">
+        <div class="row" style="margin-top:10px"><button type="submit" class="go">💾 Save party details</button></div>
+      </form>
     </div>
 
     <div class="card">
@@ -172,7 +185,7 @@ $('#login').addEventListener('submit',async e=>{
   if(!r.ok){ $('#loginErr').textContent=msgFor(r); adminPw=''; return; }
   $('#apw').value=''; $('#login').classList.add('hide'); $('#app').classList.remove('hide'); render(r);
 });
-$('#logout').onclick=()=>{ adminPw=''; data=null; pairsShown=false; $('#app').classList.add('hide'); $('#login').classList.remove('hide'); $('#apw').focus(); };
+$('#logout').onclick=()=>{ adminPw=''; data=null; pairsShown=false; partyDirty=false; $('#app').classList.add('hide'); $('#login').classList.remove('hide'); $('#apw').focus(); };
 async function refresh(msg,good){
   const r=await rpc('overview');
   if(!r.ok){ if(r.error==='bad_password'||r.error==='locked'){ $('#logout').click(); $('#loginErr').textContent=msgFor(r); } else note(msgFor(r)); return; }
@@ -195,6 +208,8 @@ function render(r){
   const needPass=m.filter(x=>!x.host).concat(g);
   $('#sPass').textContent=needPass.filter(x=>x.has_pass).length+'/'+needPass.length;
   $('#status').textContent = drawn ? '✅ Names drawn' : '⏳ Not drawn yet';
+  if(!partyDirty){ const p=(r.party && typeof r.party==='object') ? r.party : {};
+    $('#pfVenue').value=p.venue||''; $('#pfAddr').value=p.address||''; $('#pfWhen').value=p.when||''; $('#pfNote').value=p.note||''; }
 
   // draw controls
   const b=$('#drawBtns'); b.textContent='';
@@ -250,6 +265,16 @@ function render(r){
     const bt=el('button','sm','Remove'); bt.type='button'; bt.onclick=()=>act('remove_guest',{name:x.name},x.name+' removed.'); h.appendChild(bt); d.appendChild(h); d.appendChild(passRow(x,true)); gb.appendChild(d); });
   if(!g.length) gb.appendChild(el('div','none','No guests yet.'));
 }
+
+// ---------- party details ----------
+let partyDirty=false;
+['#pfVenue','#pfAddr','#pfWhen','#pfNote'].forEach(s=>$(s).addEventListener('input',()=>{ partyDirty=true; }));
+$('#partyForm').addEventListener('submit',async e=>{
+  e.preventDefault(); note('Saving…',true);
+  const r=await rpc('set_party',{ venue:$('#pfVenue').value, address:$('#pfAddr').value, when:$('#pfWhen').value, note:$('#pfNote').value });
+  if(!r.ok){ note(r.error==='too_long' ? 'One of the party details is too long.' : msgFor(r)); return; }
+  partyDirty=false; await refresh('Party details saved 🏠 Everyone sees them on their invitation.',true);
+});
 
 // ---------- venue passes ----------
 function passRow(x,guest){

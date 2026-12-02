@@ -2,6 +2,7 @@
 --  Secret Santa – database for Supabase
 --
 --  v2 adds clues, hints and the gamble. v3 adds venue passes (a QR image per attendee) and a host flag.
+--  v4 adds the party details (venue, address, time, note) shown to signed-in people only.
 --  Running this whole file again upgrades an existing database and keeps all players, PINs, wishlists,
 --  clues and the draw.
 --
@@ -66,6 +67,8 @@ alter table santa.assignments add column if not exists hints_at   timestamptz,  
 alter table santa.players     add column if not exists is_host  boolean not null default false,
                               add column if not exists pass_img text,                -- data:image/...;base64,...
                               add column if not exists pass_at  timestamptz;
+-- v4: party details (venue, address, when, note) – never in the public web page, only sent after sign-in
+alter table santa.settings    add column if not exists party jsonb not null default '{}'::jsonb;
 
 alter table santa.settings    enable row level security;
 alter table santa.players     enable row level security;
@@ -135,6 +138,7 @@ language sql stable set search_path = '' as $$
   select jsonb_build_object(
     'ok', true,
     'drawn_at', (select drawn_at from santa.settings where id = 1),
+    'party', (select party from santa.settings where id = 1),
     'members', coalesce((
       select jsonb_agg(jsonb_build_object(
                'name', p.name,
@@ -301,6 +305,7 @@ begin
     'hinted',   exists (select 1 from santa.assignments a where a.giver_id = v_id and a.hints_at is not null and a.revealed_at is null),
     'has_pass', p.pass_img is not null,
     'host',     p.is_host,
+    'party',    (select party from santa.settings where id = 1),
     'members', coalesce((select jsonb_agg(m.name order by m.sort, m.name) from santa.players m where not m.is_guest), '[]'::jsonb));
 end $$;
 
@@ -511,6 +516,20 @@ begin
       get diagnostics n = row_count;
       if n = 0 then return santa.err('unknown_name'); end if;
       return jsonb_build_object('ok', true);
+
+    -- party details, shown to signed-in people on their invitation page
+    when 'set_party' then
+      if length(coalesce(p_arg ->> 'venue', '')) > 80 or length(coalesce(p_arg ->> 'address', '')) > 200
+         or length(coalesce(p_arg ->> 'when', '')) > 80 or length(coalesce(p_arg ->> 'note', '')) > 300 then
+        return santa.err('too_long');
+      end if;
+      update santa.settings set party = jsonb_strip_nulls(jsonb_build_object(
+          'venue',   santa.clean_name(p_arg ->> 'venue'),
+          'address', santa.clean_name(p_arg ->> 'address'),
+          'when',    santa.clean_name(p_arg ->> 'when'),
+          'note',    santa.clean_name(p_arg ->> 'note')))
+       where id = 1;
+      return jsonb_build_object('ok', true, 'party', (select party from santa.settings where id = 1));
 
     when 'set_group_password' then
       if length(v_pw) < 4 then return santa.err('too_short'); end if;
