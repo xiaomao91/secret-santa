@@ -26,7 +26,7 @@
   button.sm{padding:5px 10px;min-height:32px;font-size:.82rem}
   .err{color:#ff9e94;min-height:1.3em;margin-top:8px;font-size:.92rem}
   .ok{color:#9cffb7}
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
   .stat{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 6px;text-align:center}
   .stat b{display:block;font-size:1.5rem;color:#ffd54a}.stat small{opacity:.8}
   .m{border-top:1px solid rgba(255,255,255,.12);padding:10px 0}
@@ -44,6 +44,14 @@
   .hide{display:none!important}
   a.btnlink{display:inline-block;text-decoration:none;font-weight:600;color:#fff;border:2px solid #fff;background:linear-gradient(#7e57c2,#4a148c);border-radius:12px;padding:9px 14px}
   .note{font-size:.85rem;opacity:.8;margin:8px 0 0;line-height:1.4}
+  .passRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .passSt{font-size:.86rem;opacity:.85;flex-basis:100%}
+  .passSt.ok{color:#9cffb7;opacity:1}
+  dialog{background:#0f1d38;color:#fff;border:2px solid #ffd54a;border-radius:16px;padding:16px;width:min(420px,calc(100% - 24px))}
+  dialog::backdrop{background:rgba(0,0,0,.65)}
+  dialog h3{margin:0 0 4px}
+  .qrBox{background:#fff;border-radius:12px;padding:10px;margin-top:8px}
+  .qrBox img{display:block;width:100%;height:auto}
   @media(max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -69,6 +77,7 @@
         <div class="stat"><b id="sWish">0</b><small>wishlists</small></div>
         <div class="stat"><b id="sPlayed">0</b><small>unwrapped</small></div>
         <div class="stat"><b id="sGuests">0</b><small>guests</small></div>
+        <div class="stat"><b id="sPass">0</b><small>venue passes</small></div>
       </div>
     </div>
 
@@ -90,6 +99,7 @@
 
     <div class="card">
       <h2>👥 Players &amp; wishlists</h2>
+      <p class="note" style="margin-top:0">🎟️ <b>Venue passes:</b> tap <b>Upload QR</b> under each person to add the QR code they show at your door. Tap <b>Mark as host</b> on your own name so you are skipped.</p>
       <div id="members"></div>
       <form class="row" id="addForm" style="margin-top:12px">
         <input class="grow" id="newName" maxlength="20" placeholder="Add a new player" aria-label="New player name">
@@ -116,6 +126,13 @@
       <p class="note">Changing the group password only affects people who open the site from now on.</p>
     </div>
   </div>
+  <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp,image/*" hidden>
+  <dialog id="qrDlg">
+    <h3 id="qrTitle"></h3>
+    <div class="qrBox"><img id="qrPrev" alt="QR code preview"></div>
+    <p class="note" id="qrInfo"></p>
+    <div class="row" style="margin-top:10px"><button class="go" type="button" id="qrSave">💾 Save pass</button><button type="button" id="qrClose">Cancel</button></div>
+  </dialog>
 </main>
 
 <script>
@@ -139,7 +156,8 @@ const ERR={ network:"Can't reach the database. Check your internet.", server:'So
   already_drawn:'The names are already drawn.', need_two:'You need at least 2 players to draw.',
   draw_exists:'The names are already drawn, so the list is locked. Undo the draw first.',
   name_taken:'That name is already used.', bad_name:'Names can be up to 20 characters.', unknown_name:'No such player.',
-  too_short:'That password is too short.', too_long:'That clue is too long (200 characters max).', unknown_action:'Unknown action.' };
+  too_short:'That password is too short.', too_long:'That clue is too long (200 characters max).', unknown_action:'Unknown action.',
+  bad_image:'That image could not be saved. Use a PNG or JPG.', no_pass:'No pass uploaded yet.' };
 const msgFor=r=>r.error==='bad_password' ? ('Wrong admin password. '+(r.left!=null ? r.left+' tries left.' : ''))
   : r.error==='locked' ? 'Too many wrong tries 🔒 Wait '+r.minutes+' minute(s).' : (ERR[r.error]||ERR.server);
 function note(text,good){ const e=$('#topMsg'); e.textContent=text; e.className='err'+(good?' ok':''); }
@@ -174,6 +192,8 @@ function render(r){
   $('#sWish').textContent=m.filter(x=>x.wishes.length>=3).length+'/'+m.length;
   $('#sPlayed').textContent=m.filter(x=>x.revealed).length+'/'+m.length;
   $('#sGuests').textContent=g.length;
+  const needPass=m.filter(x=>!x.host).concat(g);
+  $('#sPass').textContent=needPass.filter(x=>x.has_pass).length+'/'+needPass.length;
   $('#status').textContent = drawn ? '✅ Names drawn' : '⏳ Not drawn yet';
 
   // draw controls
@@ -217,6 +237,7 @@ function render(r){
     if(x.wishes.length){ const ol=el('ol','wl'); x.wishes.forEach(w=>ol.appendChild(el('li',null,w))); d.appendChild(ol); }
     else d.appendChild(el('div','none', x.joined?'No wishlist yet.':'Has not joined yet.'));
     d.appendChild(el('div','clueTxt', (x.clue1||x.clue2) ? '🕵️ '+(x.clue1||'—')+' · '+(x.clue2||'—') : '🕵️ No clue yet – tap Edit clue'));
+    d.appendChild(passRow(x,false));
     box.appendChild(d);
   });
   if(!m.length) box.appendChild(el('div','none','No players yet – add some below.'));
@@ -226,8 +247,79 @@ function render(r){
   // guests
   const gb=$('#guests'); gb.textContent='';
   g.forEach(x=>{ const d=el('div','m'), h=el('div','mhead'); h.appendChild(el('span','mname',x.name)); h.appendChild(el('span','tag n','just for fun'));
-    const bt=el('button','sm','Remove'); bt.type='button'; bt.onclick=()=>act('remove_guest',{name:x.name},x.name+' removed.'); h.appendChild(bt); d.appendChild(h); gb.appendChild(d); });
+    const bt=el('button','sm','Remove'); bt.type='button'; bt.onclick=()=>act('remove_guest',{name:x.name},x.name+' removed.'); h.appendChild(bt); d.appendChild(h); d.appendChild(passRow(x,true)); gb.appendChild(d); });
   if(!g.length) gb.appendChild(el('div','none','No guests yet.'));
+}
+
+// ---------- venue passes ----------
+function passRow(x,guest){
+  const wrap=el('div','passRow');
+  const st = (!guest && x.host) ? '🏠 Host – no venue pass needed'
+           : x.has_pass ? '🎟️ Venue pass uploaded'+(x.pass_at ? ' · '+new Date(x.pass_at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '')
+           : '🎟️ No venue pass yet';
+  wrap.appendChild(el('span','passSt'+(x.has_pass?' ok':''),st));
+  const b=(label,fn,cls)=>{ const t=el('button','sm'+(cls?' '+cls:''),label); t.type='button'; t.onclick=fn; wrap.appendChild(t); return t; };
+  if(guest || !x.host) b(x.has_pass ? '🔁 Replace QR' : '⬆ Upload QR', ()=>pickPass(x.name), x.has_pass ? '' : 'go');
+  if(x.has_pass){
+    b('👁 View', ()=>viewPass(x.name));
+    b('Remove pass', ()=>{ if(confirm('Remove '+x.name+"'s venue pass?")) act('remove_pass',{name:x.name},'Pass removed for '+x.name+'.'); });
+  }
+  if(!guest) b(x.host ? '🏠 Host ✓ (undo)' : '🏠 Mark as host',
+               ()=>act('set_host',{name:x.name,host:!x.host}, x.host ? x.name+' is no longer the host.' : x.name+' marked as host – no pass needed.'));
+  return wrap;
+}
+let passTarget=null, passData=null;
+const PASS_RE=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+function pickPass(name){ passTarget=name; const f=$('#qrFile'); f.value=''; f.click(); }
+// Shrink the picture in the browser so it stays light (max ~430 KB). PNG keeps QR codes sharp; JPEG is the fallback.
+async function shrink(file){
+  if(file.size>20*1024*1024) throw new Error('huge');
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+    if(!img.naturalWidth) throw new Error('empty');
+    const LIMIT=440000;
+    for(const max of [1000,800,640,480]){
+      const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+      const w=Math.max(1,Math.round(img.naturalWidth*k)), hh=Math.max(1,Math.round(img.naturalHeight*k));
+      const c=document.createElement('canvas'); c.width=w; c.height=hh;
+      const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,hh); x.drawImage(img,0,0,w,hh);
+      let d=c.toDataURL('image/png'); if(d.length<=LIMIT) return { data:d, w, h:hh };
+      for(const q of [.92,.85,.75]){ d=c.toDataURL('image/jpeg',q); if(d.length<=LIMIT) return { data:d, w, h:hh }; }
+    }
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+}
+function openDlg(title,src,info,canSave){
+  $('#qrTitle').textContent=title; $('#qrPrev').src=src; $('#qrInfo').textContent=info; $('#qrInfo').className='note';
+  $('#qrSave').classList.toggle('hide',!canSave); $('#qrSave').disabled=false; $('#qrClose').textContent=canSave?'Cancel':'Close';
+  $('#qrDlg').showModal();
+}
+$('#qrFile').addEventListener('change', async ()=>{
+  const file=$('#qrFile').files[0]; if(!file || !passTarget) return;
+  note('Preparing the image…',true);
+  let out;
+  try{ out=await shrink(file); }catch(e){ note("Couldn't read that file. Use a PNG or JPG – a screenshot of the QR code works."); return; }
+  if(!out){ note('That image is too big even after shrinking. Try a smaller screenshot.'); return; }
+  passData=out.data; note('',true);
+  openDlg('🎟️ Venue pass for '+passTarget, passData, out.w+' × '+out.h+' px · '+Math.round(passData.length*3/4/1024)+' KB. Check that the QR code looks sharp, then save.', true);
+});
+$('#qrSave').onclick=async ()=>{
+  const b=$('#qrSave'); if(b.disabled || !passData || !passTarget) return;
+  b.disabled=true; $('#qrInfo').textContent='Saving…';
+  const name=passTarget, r=await rpc('set_pass',{ name, image:passData });
+  b.disabled=false;
+  if(!r.ok){ $('#qrInfo').textContent=msgFor(r); $('#qrInfo').className='err'; return; }
+  $('#qrDlg').close(); await refresh('Venue pass saved for '+name+' 🎟️',true);
+};
+$('#qrClose').onclick=()=>$('#qrDlg').close();
+$('#qrDlg').addEventListener('close',()=>{ passData=null; $('#qrPrev').removeAttribute('src'); });
+async function viewPass(name){
+  note('Loading…',true);
+  const r=await rpc('get_pass',{ name });
+  if(!r.ok || typeof r.image!=='string' || !PASS_RE.test(r.image)){ note(msgFor(r.ok ? {error:'server'} : r)); return; }
+  note('',true);
+  openDlg('🎟️ '+name+"'s venue pass", r.image, r.at ? 'Uploaded '+new Date(r.at).toLocaleString() : '', false);
 }
 
 async function loadPairs(){

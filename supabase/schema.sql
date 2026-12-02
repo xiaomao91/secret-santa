@@ -1,8 +1,9 @@
 -- =====================================================================================
 --  Secret Santa – database for Supabase
 --
---  v2 adds clues, hints and the gamble. Running this whole file again upgrades an existing database
---  and keeps all players, PINs and wishlists.
+--  v2 adds clues, hints and the gamble. v3 adds venue passes (a QR image per attendee) and a host flag.
+--  Running this whole file again upgrades an existing database and keeps all players, PINs, wishlists,
+--  clues and the draw.
 --
 --  Safe to run more than once (it only creates what is missing and replaces functions).
 --  All data lives in a private schema called "santa", which the public web API cannot see.
@@ -61,6 +62,10 @@ alter table santa.players     add column if not exists clue1 text,
 alter table santa.assignments add column if not exists hints_at   timestamptz,           -- first time the giver saw hints
                               add column if not exists can_gamble boolean not null default false,
                               add column if not exists gambled_at timestamptz;
+-- v3: venue pass (a QR image the organiser uploads), and who is hosting (needs no pass)
+alter table santa.players     add column if not exists is_host  boolean not null default false,
+                              add column if not exists pass_img text,                -- data:image/...;base64,...
+                              add column if not exists pass_at  timestamptz;
 
 alter table santa.settings    enable row level security;
 alter table santa.players     enable row level security;
@@ -140,13 +145,24 @@ language sql stable set search_path = '' as $$
                'clue1', p.clue1, 'clue2', p.clue2,
                'gambled', a.gambled_at is not null,
                'hinted', a.hints_at is not null,
+               'host', p.is_host,
+               'has_pass', p.pass_img is not null,
+               'pass_at', p.pass_at,
                'revealed', a.revealed_at is not null)
              order by p.sort, p.name)
       from santa.players p left join santa.assignments a on a.giver_id = p.id
       where not p.is_guest), '[]'::jsonb),
     'guests', coalesce((
-      select jsonb_agg(jsonb_build_object('name', p.name, 'joined_at', p.joined_at) order by p.joined_at)
+      select jsonb_agg(jsonb_build_object('name', p.name, 'joined_at', p.joined_at,
+                                          'has_pass', p.pass_img is not null, 'pass_at', p.pass_at) order by p.joined_at)
       from santa.players p where p.is_guest), '[]'::jsonb))
+$$;
+
+-- Venue pass images must be a PNG/JPEG/WEBP data URL and stay small (the admin page shrinks them before upload).
+create or replace function santa.valid_pass(p text) returns boolean
+language sql immutable set search_path = '' as $$
+  select p is not null and length(p) <= 450000
+     and p ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$'
 $$;
 
 -- Gamble: find someone to swap Santees with. They must not have seen hints or unwrapped yet, and after the swap
@@ -283,6 +299,8 @@ begin
     'drawn', (select drawn_at is not null from santa.settings where id = 1),
     'revealed', exists (select 1 from santa.assignments a where a.giver_id = v_id and a.revealed_at is not null),
     'hinted',   exists (select 1 from santa.assignments a where a.giver_id = v_id and a.hints_at is not null and a.revealed_at is null),
+    'has_pass', p.pass_img is not null,
+    'host',     p.is_host,
     'members', coalesce((select jsonb_agg(m.name order by m.sort, m.name) from santa.players m where not m.is_guest), '[]'::jsonb));
 end $$;
 
@@ -365,6 +383,17 @@ begin
   update santa.assignments set revealed_at = coalesce(revealed_at, now()) where giver_id = v_id;
   select * into r from santa.players where id = a.receiver_id;
   return jsonb_build_object('ok', true, 'santee', r.name, 'wishes', to_jsonb(r.wishes), 'gambled', a.gambled_at is not null);
+end $$;
+
+-- My venue pass: the QR image the organiser uploaded for me (only ever my own)
+create or replace function public.ss_my_pass(p_token text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := santa.player_from_token(p_token); p santa.players%rowtype;
+begin
+  if v_id is null then return santa.err('bad_token'); end if;
+  select * into p from santa.players where id = v_id;
+  if p.pass_img is null then return santa.err('no_pass'); end if;
+  return jsonb_build_object('ok', true, 'name', p.name, 'image', p.pass_img, 'at', p.pass_at);
 end $$;
 
 -- Sign out this phone
@@ -458,6 +487,31 @@ begin
       if n = 0 then return santa.err('unknown_name'); end if;
       return jsonb_build_object('ok', true);
 
+    -- venue passes (members and guests alike; names are unique across both)
+    when 'set_pass' then
+      if not santa.valid_pass(p_arg ->> 'image') then return santa.err('bad_image'); end if;
+      update santa.players set pass_img = p_arg ->> 'image', pass_at = now() where lower(name) = lower(v_name);
+      get diagnostics n = row_count;
+      if n = 0 then return santa.err('unknown_name'); end if;
+      return jsonb_build_object('ok', true);
+
+    when 'remove_pass' then
+      update santa.players set pass_img = null, pass_at = null where lower(name) = lower(v_name);
+      get diagnostics n = row_count;
+      if n = 0 then return santa.err('unknown_name'); end if;
+      return jsonb_build_object('ok', true);
+
+    when 'get_pass' then
+      return coalesce((select jsonb_build_object('ok', true, 'name', name, 'image', pass_img, 'at', pass_at)
+                         from santa.players where lower(name) = lower(v_name) and pass_img is not null),
+                      santa.err('no_pass'));
+
+    when 'set_host' then
+      update santa.players set is_host = (p_arg ->> 'host') = 'true' where lower(name) = lower(v_name) and not is_guest;
+      get diagnostics n = row_count;
+      if n = 0 then return santa.err('unknown_name'); end if;
+      return jsonb_build_object('ok', true);
+
     when 'set_group_password' then
       if length(v_pw) < 4 then return santa.err('too_short'); end if;
       update santa.settings set group_pw_hash = extensions.crypt(lower(v_pw), extensions.gen_salt('bf', 8)) where id = 1;
@@ -487,6 +541,7 @@ revoke execute on function public.ss_logout(text)                 from public;
 revoke execute on function public.ss_admin(text, text, jsonb)     from public;
 revoke execute on function public.ss_hint(text, boolean)                from public;
 revoke execute on function public.ss_gamble(text)                        from public;
+revoke execute on function public.ss_my_pass(text)                       from public;
 
 grant execute on function public.ss_names(text)                   to anon, authenticated;
 grant execute on function public.ss_claim(text, text, text)       to anon, authenticated;
@@ -498,3 +553,4 @@ grant execute on function public.ss_logout(text)                  to anon, authe
 grant execute on function public.ss_admin(text, text, jsonb)      to anon, authenticated;
 grant execute on function public.ss_hint(text, boolean)                 to anon, authenticated;
 grant execute on function public.ss_gamble(text)                         to anon, authenticated;
+grant execute on function public.ss_my_pass(text)                        to anon, authenticated;

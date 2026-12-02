@@ -24,8 +24,8 @@
   #snow{position:fixed;inset:0;z-index:0;pointer-events:none}
   /* night village scene – only on splash (page 1) and menu (page 2) */
   #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]) #scene,
-  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]) .sky{display:none}
+  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]):not([data-screen="pass"]) #scene,
+  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]):not([data-screen="pass"]) .sky{display:none}
   .titleRow{display:flex;align-items:center;justify-content:center;gap:10px}
   .titleRow .em{font-size:clamp(2rem,9vw,2.6rem);line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
 
@@ -163,6 +163,15 @@
   #mineWho{white-space:normal;word-break:break-word}
   #mineMoreHead{margin-top:12px}
   .mineNote{font-size:.8rem;opacity:.75;margin:10px 0 0}
+  .btn.venue{background:linear-gradient(#ffd54f,#f9a825);color:#3e2200;text-shadow:none;box-shadow:0 5px 0 #a35f00,0 10px 20px rgba(0,0,0,.4)}
+  .btn.venue:active{box-shadow:0 2px 0 #a35f00}
+  .passCard{background:#fff;border-radius:18px;padding:14px 14px 10px;margin:12px auto 4px;width:min(300px,100%);box-shadow:0 0 30px rgba(255,213,74,.45);cursor:zoom-in}
+  .passCard img{display:block;width:100%;height:auto;border-radius:6px}
+  .passName{color:#5a1414;font-weight:700;font-size:1.1rem;margin-bottom:8px}
+  .passHint{color:#7a5a3a;font-size:.78rem;margin-top:6px}
+  #passFull{position:fixed;inset:0;z-index:70;background:#fff;display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+  #passFull[hidden]{display:none}
+  #passFull img{max-width:100%;max-height:100%;object-fit:contain}
   .btn.edit{background:linear-gradient(#7e57c2,#4a148c);box-shadow:0 5px 0 #2d0c57,0 10px 20px rgba(0,0,0,.4)}
   .btn.edit:active{box-shadow:0 2px 0 #2d0c57}
   .saved{display:inline-block;background:rgba(67,160,71,.25);border:1px solid rgba(105,240,174,.6);border-radius:999px;padding:4px 14px;font-size:.9rem}
@@ -412,6 +421,26 @@
   </div>
 </div>
 
+<!-- VENUE PASS (the QR the organiser uploaded for this person) -->
+<div id="pass" class="screen form">
+  <div class="panel">
+    <div class="pEmoji">🎟️</div>
+    <h2>My venue pass</h2>
+    <p id="passSub"></p>
+    <div class="passCard" id="passCard" hidden>
+      <div class="passName" id="passName"></div>
+      <img id="passImg" alt="Your venue pass QR code">
+      <div class="passHint">Tap the code to make it bigger</div>
+    </div>
+    <div class="err" id="passErr" role="alert"></div>
+    <button class="btn alt" type="button" id="passSave" hidden>📥 Save to my phone</button>
+    <p class="mineNote">Tip: take a screenshot too, in case the signal is weak at the door.</p>
+    <button class="btn ghost" type="button" id="passRefresh">↻ Refresh</button>
+    <button class="btn ghost" type="button" id="passBack">← Back</button>
+  </div>
+</div>
+<div id="passFull" hidden><img id="passFullImg" alt="Your venue pass QR code, full screen"></div>
+
 <!-- BRIEFING -->
 <div id="brief" class="screen form">
   <div class="panel">
@@ -422,6 +451,7 @@
     <button class="btn alt big" type="button" id="briefHint" hidden>🔎 Back to my clues</button>
     <button class="btn alt big" type="button" id="briefMine" hidden>🎁 My Secret Santee</button>
     <button class="btn big" type="button" id="briefGo">🎮 Let's play!</button>
+    <button class="btn venue" type="button" id="briefPass" hidden>🎟️ My venue pass</button>
     <button class="btn edit" type="button" id="briefEdit" hidden>✏️ Edit my wishlist</button>
     <button class="btn ghost" type="button" id="switchUser">🔄 Not you? Switch player</button>
   </div>
@@ -1619,8 +1649,9 @@ let popping=false;
 function show(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active', s.id===id));
   document.body.dataset.screen = id;
+  const pf=document.getElementById('passFull'); if(pf && id!=='pass') pf.hidden=true;
   if(!popping){ try{ if(!(history.state && history.state.s===id)) history.pushState({s:id},''); }catch(e){} }
-  sceneOn = ['splash','menu','gate','join','wish','brief','mine','hint'].includes(id);
+  sceneOn = ['splash','menu','gate','join','wish','brief','mine','hint','pass'].includes(id);
 }
 function overlay(icon,title,txt,btn,onBtn,showSecond=true){
   $('#ovIcon').innerHTML=icon; $('#ovTitle').textContent=title; $('#ovText').textContent=txt;
@@ -1730,7 +1761,7 @@ async function mockApi(fn,a){
     case 'ss_names': {
       const r=await realApi('ss_admin',{ p_admin_pw:a.p_group_pw, p_action:'overview', p_arg:{} });
       if(!r.ok) return r;
-      PV.players=(r.members||[]).map(m=>({ name:String(m.name), clue1:m.clue1||'', clue2:m.clue2||'', wishes:(m.wishes||[]).map(String) }));
+      PV.players=(r.members||[]).map(m=>({ name:String(m.name), clue1:m.clue1||'', clue2:m.clue2||'', wishes:(m.wishes||[]).map(String), has_pass:!!m.has_pass }));
       if(PV.players.length<2) return { error:'need_two' };
       PV.base=JSON.parse(JSON.stringify(PV.players));
       if(!PV.loaded){ pvDraw(); PV.loaded=true; }
@@ -1749,7 +1780,7 @@ async function mockApi(fn,a){
     case 'ss_me':
       if(!me) return { error:'bad_token' };
       return { ok:true, name:me, guest:PV.guest, wishes:PV.guest ? [] : pvP(me).wishes.slice(), drawn:true,
-               revealed:!!(mine&&mine.revealed), hinted:!!(mine&&mine.hinted&&!mine.revealed), members:PV.players.map(p=>p.name) };
+               revealed:!!(mine&&mine.revealed), hinted:!!(mine&&mine.hinted&&!mine.revealed), has_pass:!PV.guest && !!pvP(me).has_pass, host:false, members:PV.players.map(p=>p.name) };
     case 'ss_save_wishes': {
       if(!me) return { error:'bad_token' }; if(PV.guest) return { error:'guest' };
       const w=(Array.isArray(a.p_wishes)?a.p_wishes:[]).map(x=>String(x).trim()).filter(Boolean);
@@ -1774,6 +1805,10 @@ async function mockApi(fn,a){
     case 'ss_reveal':
       if(!me) return { error:'bad_token' }; if(PV.guest) return { error:'guest' };
       mine.revealed=true; return santee(mine);
+    case 'ss_my_pass':
+      if(!me) return { error:'bad_token' };
+      if(PV.guest || !pvP(me).has_pass) return { error:'no_pass' };
+      return realApi('ss_admin',{ p_admin_pw:groupPw, p_action:'get_pass', p_arg:{ name:me } });
     case 'ss_logout': PV.me=null; PV.guest=false; return { ok:true };
   }
   return { error:'server' };
@@ -1799,7 +1834,7 @@ async function loadMe(){
   const r=await api('ss_me',{ p_token:t });
   if(r.ok){
     profile={ name:String(r.name), guest:!!r.guest, wishes:Array.isArray(r.wishes)?r.wishes.map(String):[],
-              drawn:!!r.drawn, revealed:!!r.revealed, hinted:!!r.hinted };
+              drawn:!!r.drawn, revealed:!!r.revealed, hinted:!!r.hinted, has_pass:!!r.has_pass, host:!!r.host };
     MEMBERS=Array.isArray(r.members)?r.members.map(String):[]; renderRoster();
     return 'ok';
   }
@@ -1809,7 +1844,7 @@ async function loadMe(){
 function afterSignIn(){ (profile.guest || profile.wishes.length>=3) ? goBrief() : goWish(); }
 function showGate(msg){ $('#pwErr').textContent = msg || ''; show('gate'); setTimeout(()=>$('#pw').focus(),60); }
 async function signOut(){
-  const t=token(); store.del('ss_token'); profile=null;
+  const t=token(); store.del('ss_token'); store.del('ss_pass'); profile=null; passSeq++;
   mineSeq++; hintSeq++;                                            // ignore late replies meant for the previous player
   if(t) await api('ss_logout',{ p_token:t });
 }
@@ -1951,6 +1986,8 @@ function goBrief(){
     : '✅ Wishlist saved ('+n+' idea'+(n===1?'':'s')+')';
   wishJustSaved=false;
   $('#briefEdit').hidden = g;
+  $('#briefPass').hidden = !profile.has_pass;
+  if(!profile.has_pass) store.del('ss_pass');                       // organiser removed the pass: drop the phone copy too
   $('#briefMsg').textContent = g
     ? 'The games are open to everyone. Play for glory – there is no gift to buy!'
     : !profile.drawn ? "Santa hasn't drawn the names yet ⏳ Warm up on the games now, and come back after the draw to unwrap your Secret Santee!"
@@ -1963,6 +2000,49 @@ function goBrief(){
 }
 $('#briefGo').onclick=()=>{ sfx.click(); show('menu'); };
 $('#briefEdit').onclick=()=>{ sfx.click(); goWish(); };
+$('#briefPass').onclick=()=>{ sfx.click(); goPass(); };
+
+// 8) Venue pass – the QR the organiser uploaded for me (members and guests). A copy is kept on this phone for weak signal.
+let passSeq=0;
+const PASS_RE=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+function passFromCache(){
+  try{ const c=JSON.parse(store.get('ss_pass')||'null');
+       return (c && profile && c.name===profile.name && typeof c.image==='string' && PASS_RE.test(c.image)) ? c : null; }
+  catch(e){ return null; }
+}
+function showPassImg(p,offline){
+  $('#passImg').src=p.image; $('#passName').textContent=p.name; $('#passCard').hidden=false; $('#passSave').hidden=false;
+  $('#passSub').textContent = offline ? '📴 No connection – showing the copy saved on this phone.'
+                                      : 'Show this QR code at the door 🏠 Turn your screen brightness up.';
+}
+function hidePass(){ $('#passCard').hidden=true; $('#passSave').hidden=true; $('#passImg').removeAttribute('src'); }
+async function goPass(){
+  if(!profile){ show('splash'); return; }
+  const seq=++passSeq, err=$('#passErr'); err.textContent='';
+  const c=passFromCache();
+  if(c) showPassImg(c,false); else { hidePass(); $('#passSub').textContent='Fetching your pass… 🎟️'; }
+  show('pass');
+  const r=await api('ss_my_pass',{ p_token:token() });
+  if(seq!==passSeq) return;
+  if(r.ok && typeof r.image==='string' && PASS_RE.test(r.image)){
+    const p={ name:String(r.name), image:r.image }; store.set('ss_pass',JSON.stringify(p)); showPassImg(p,false); return;
+  }
+  if(r.error==='no_pass'){ store.del('ss_pass'); profile.has_pass=false; hidePass(); $('#passSub').textContent='';
+    err.textContent="Your pass isn't ready yet – the organiser will upload it soon 🎟️"; return; }
+  if(r.error==='bad_token'){ await signOut(); showGate(MSG.bad_token); return; }
+  if(c){ showPassImg(c,true); return; }
+  $('#passSub').textContent=''; say(err,r.error);
+}
+$('#passImg').onclick=()=>{ if(!$('#passImg').src) return; $('#passFullImg').src=$('#passImg').src; $('#passFull').hidden=false; };
+$('#passFull').onclick=()=>{ $('#passFull').hidden=true; };
+$('#passSave').onclick=()=>{
+  const src=$('#passImg').src; if(!src) return;
+  const ext=((src.match(/^data:image\/(\w+)/)||[])[1]||'png').replace('jpeg','jpg');
+  const a=document.createElement('a'); a.href=src; a.download='venue-pass-'+String(profile?profile.name:'me').replace(/[^\w-]+/g,'_')+'.'+ext;
+  document.body.appendChild(a); a.click(); a.remove(); sfx.click();
+};
+$('#passRefresh').onclick=()=>busy($('#passRefresh'), async ()=>{ sfx.click(); await goPass(); });
+$('#passBack').onclick=()=>{ sfx.click(); goBrief(); };
 $('#briefMine').onclick=()=>{ sfx.click(); goMine(); };
 $('#briefHint').onclick=()=>{ sfx.click(); startHints(false); };   // the first game result already decided the gamble
 
@@ -2115,6 +2195,7 @@ function goBack(){
     case 'brief': (profile && !profile.guest) ? goWish() : goJoin(); break;
     case 'mine':  goBrief(); break;
     case 'hint':  goBrief(); break;
+    case 'pass':  goBrief(); break;
     case 'menu':  profile ? goBrief() : show('splash'); break;
     case 'stage': case 'reveal': show('menu'); break;
     default: show('splash');
@@ -2128,14 +2209,14 @@ addEventListener('popstate', e=>{
   let id=(e.state && e.state.s) || 'splash';
   if(id==='stage'||id==='reveal') id='menu';
   if(id==='hint') id='brief';
-  if(!profile && (id==='wish'||id==='brief'||id==='menu'||id==='mine')) id='splash';
+  if(!profile && (id==='wish'||id==='brief'||id==='menu'||id==='mine'||id==='pass')) id='splash';
   if(id==='mine' && !(profile && !profile.guest && profile.revealed)) id='brief';
   if(profile && profile.guest && id==='wish') id='join';
   if(id==='join' && !groupPw) id='gate';
   popping=true;
   try{
     leaveGame();
-    if(id==='join') goJoin(); else if(id==='wish') goWish(); else if(id==='brief') goBrief(); else if(id==='mine') goMine();
+    if(id==='join') goJoin(); else if(id==='wish') goWish(); else if(id==='brief') goBrief(); else if(id==='mine') goMine(); else if(id==='pass') goPass();
     else if(id==='gate'){ $('#pwErr').textContent=''; show('gate'); }
     else show(id);
   } finally { popping=false; }
