@@ -441,6 +441,7 @@
     background:rgba(8,16,32,.62);backdrop-filter:blur(3px);padding:10px 12px;border-radius:16px}
   .roster .lbl{width:100%;font-size:.8rem;color:rgba(255,255,255,.8);margin-bottom:2px}
   .chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px 11px;font-size:.82rem}
+  .chipPic{height:1.25em;width:auto;vertical-align:-.28em;margin-right:1px}
   .note{margin-top:10px;font-size:.75rem;color:rgba(255,255,255,.75);max-width:380px;line-height:1.35;
     background:rgba(8,16,32,.62);backdrop-filter:blur(3px);padding:8px 12px;border-radius:12px}
 
@@ -994,9 +995,12 @@ const LOOP = 64*B;
 
 let actx=null, master, musicBus, sfxBus, noiseBuf, pumpTimer=null, nextLoop=0, muted=false;
 
+let noAudio=false;                                              // a phone without Web Audio: play silently, never break
 function initAudio(){
-  if(actx) return;
-  actx = new (window.AudioContext||window.webkitAudioContext)();
+  if(actx || noAudio) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC){ noAudio=true; return; }
+  try{ actx = new AC(); }catch(e){ noAudio=true; actx=null; return; }
   master = actx.createGain(); master.gain.value = muted?0:.8; master.connect(actx.destination);
   musicBus = actx.createGain(); musicBus.gain.value = .85; musicBus.connect(master);
   const dl = actx.createDelay(); dl.delayTime.value = B*.75;
@@ -1035,6 +1039,7 @@ function scheduleLoop(t0){
 function pump(){ while(nextLoop < actx.currentTime + 30){ scheduleLoop(nextLoop); nextLoop += LOOP; } }
 function startMusic(){
   initAudio();
+  if(!actx){ updateAudioUI(); return; }
   actx.onstatechange = updateAudioUI;
   if(actx.state==='suspended') actx.resume();      // only succeeds inside a user gesture
   if(!pumpTimer){ nextLoop = actx.currentTime + .2; pump(); pumpTimer = setInterval(pump, 1000); }
@@ -1053,6 +1058,7 @@ function setMuted(m){
   updateAudioUI();
 }
 $('#mute').onclick = () => {
+  if(noAudio){ $('#mute').textContent='🔇'; $('#mute').title='Sound is not available on this device'; return; }
   if(!pumpTimer || !actx || actx.state!=='running'){        // sound not playing yet → turn it on (never mute)
     muted = false; startMusic();
     if(master) master.gain.setTargetAtTime(.8, actx.currentTime, .05);
@@ -1353,9 +1359,25 @@ function drawScene(dt){
 buildScene();
 
 // roster chips
+// the waving gingerbread man from Santa's To-Do List, reused as a tiny roster picture
+function gingerPic(){
+  const g=document.querySelector('.tdGinger'); if(!g) throw new Error('no ginger');
+  const svg=g.outerHTML.replace('class="tdGinger"','xmlns="http://www.w3.org/2000/svg"');
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
 function renderRoster(){
   const r=$('#roster'); r.querySelectorAll('.chip').forEach(c=>c.remove());
-  MEMBERS.forEach((m,i)=>{ const s=document.createElement('span'); s.className='chip'; s.textContent=['🎅','🤶','🧝','🦌','⛄','🎄','🎁'][i%7]+' '+m; r.appendChild(s); });
+  // a picture per position in the list (no names in this public file): 2nd = gingerbread man, 3rd = gnome
+  const PIC=[ '🎅', 'ginger', 'gnome', '🦌', '⛄', '🎄', '🎁' ];
+  MEMBERS.forEach((m,i)=>{
+    const s=document.createElement('span'); s.className='chip'; const p=PIC[i%PIC.length];
+    if(p==='ginger' || p==='gnome'){
+      const im=document.createElement('img'); im.className='chipPic'; im.alt='';
+      try{ im.src = p==='gnome' ? gnomeIcon.toDataURL() : gingerPic(); }catch(e){ im.remove(); }
+      s.appendChild(im);
+    } else s.appendChild(document.createTextNode(p));
+    s.appendChild(document.createTextNode(' '+m)); r.appendChild(s);
+  });
   r.style.display = MEMBERS.length ? '' : 'none';
 }
 renderRoster();
