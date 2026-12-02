@@ -231,6 +231,40 @@
   }
   @media (prefers-reduced-motion:reduce){.todo,.todoSanta,.tdGinger,.tdGinger .wave,.tdDeer,.tdGnome,.todo li .ic{animation:none!important}}
 
+  /* ---------- "Memory Wall" sticky note on the You're-in page (right side on wide screens) ---------- */
+  .wallNote{position:relative;order:3;flex:none;width:min(300px,calc(100% - 44px));margin:84px auto 44px;padding:26px 18px 16px;text-align:center;
+    color:#0b3b43;font:500 .9rem var(--f-body);border-radius:3px 3px 3px 0;
+    background:repeating-linear-gradient(transparent 0 25px,rgba(0,90,100,.12) 25px 26px),linear-gradient(170deg,#e6fbff,#a5eef6 70%,#7fe3ee);
+    box-shadow:0 16px 30px rgba(0,0,0,.5),inset 0 -10px 18px rgba(0,110,120,.12);rotate:2.4deg;animation:noteSway2 7.5s ease-in-out infinite}
+  @keyframes noteSway2{50%{rotate:1.1deg}}
+  .wallNote::after{content:"";position:absolute;left:0;bottom:0;width:30px;height:30px;background:linear-gradient(45deg,#16263f 50%,#6fd6e2 50%);box-shadow:3px -3px 5px rgba(0,0,0,.12)}
+  .wallNote .wnPin{background:radial-gradient(circle at 35% 30%,#90caf9,#1565c0 58%,#0b3d78)}
+  .wallNote h3{margin:0 0 4px;font-family:var(--f-title);font-weight:700;font-size:1.75rem;color:#00695c;line-height:1.05}
+  .wnSay{margin:0 0 8px;font-weight:700;font-size:.95rem;line-height:1.3;color:#004d56}
+  .wnPolas{display:flex;justify-content:center;gap:8px;margin:6px 0 8px;height:84px}
+  .wnPola{width:58px;filter:drop-shadow(0 4px 5px rgba(0,0,0,.35));transition:transform .2s}
+  .wnPola:nth-child(1){rotate:-9deg;margin-top:6px} .wnPola:nth-child(2){rotate:3deg} .wnPola:nth-child(3){rotate:10deg;margin-top:8px}
+  .wnPola svg{display:block;width:100%;height:auto}
+  .wallNote:hover .wnPola{transform:translateY(-3px)}
+  .wnIdeas{list-style:none;margin:0 0 8px;padding:0;text-align:left;font-size:.8rem;line-height:1.35}
+  .wnIdeas li{padding:2px 0 2px 2px}
+  .wnBtn{display:block;width:100%;margin-top:7px;padding:10px 12px;border-radius:999px;cursor:pointer;font:700 .92rem var(--f-body);border:2px solid #fff;color:#fff;
+    background:linear-gradient(#26c6da,#00838f);box-shadow:0 4px 0 #004d55,0 8px 14px rgba(0,0,0,.3);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .wnBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #004d55}
+  .wnBtn.alt{background:rgba(255,255,255,.7);color:#00574f;border-color:#00838f;box-shadow:none;text-shadow:none;font-weight:600}
+  .wnTip{margin-top:9px;padding-top:7px;border-top:2px dashed rgba(0,110,120,.35);font-size:.74rem;line-height:1.4;opacity:.9}
+  .wnCam{position:absolute;top:-58px;left:-20px;width:92px;z-index:3;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4));transform-origin:50% 100%;animation:camBob 3.4s ease-in-out infinite}
+  @keyframes camBob{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(3deg) translateY(-3px)}}
+  .wnCam .flash{opacity:0;transform-origin:30px 34px;animation:camFlash 4.2s ease-out infinite}
+  @keyframes camFlash{0%,86%,100%{opacity:0;transform:scale(.3)}90%{opacity:1;transform:scale(1.25)}96%{opacity:0;transform:scale(1.6)}}
+  .wnSpark{position:absolute;font-size:1rem;pointer-events:none;animation:wnTw 2.8s ease-in-out infinite}
+  @keyframes wnTw{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+  /* wide screens: the Memory Wall note is pinned on the right, mirroring the to-do list on the left */
+  @media (min-width:1100px) and (min-height:720px){
+    .wallNote{position:absolute;right:max(28px,calc(50% - 570px));top:50%;margin:0;transform:translateY(-46%)}
+  }
+  @media (prefers-reduced-motion:reduce){.wallNote,.wnCam,.wnCam .flash,.wnSpark{animation:none!important}}
+
   /* ---------- invitation envelope (plays when the site opens) ---------- */
   #invite{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;
     background:radial-gradient(ellipse at 50% 40%,rgba(22,44,86,.93),rgba(4,8,20,.97));backdrop-filter:blur(3px);transition:opacity .5s}
@@ -831,6 +865,53 @@
       <img class="tdDeer" id="tdDeer" alt="">
       <img class="tdGnome" id="tdGnome" alt="">
     </div>
+  </aside>
+  <aside class="wallNote" id="wallNote" aria-label="Memory Wall">
+    <div class="todoPin wnPin"></div>
+    <svg class="wnCam" viewBox="0 0 120 96" aria-hidden="true">
+      <rect x="10" y="30" width="100" height="58" rx="12" fill="#455a64" stroke="#1c262b" stroke-width="2.4"/>
+      <rect x="40" y="18" width="38" height="16" rx="6" fill="#37474f" stroke="#1c262b" stroke-width="2.4"/>
+      <rect x="10" y="44" width="100" height="9" fill="#d32f2f"/>
+      <path d="M16 44 v9 M30 44 v9 M44 44 v9 M58 44 v9 M72 44 v9 M86 44 v9 M100 44 v9" stroke="#fff" stroke-width="3" opacity=".85"/>
+      <circle cx="60" cy="66" r="21" fill="#263238" stroke="#90a4ae" stroke-width="3"/>
+      <circle cx="60" cy="66" r="14" fill="#0d47a1" stroke="#1565c0" stroke-width="2"/>
+      <circle cx="55" cy="61" r="4.5" fill="#fff" opacity=".8"/><circle cx="66" cy="72" r="2" fill="#fff" opacity=".55"/>
+      <rect x="20" y="36" width="20" height="9" rx="2.5" fill="#fff59d" stroke="#f9a825" stroke-width="1.2"/>
+      <circle cx="94" cy="26" r="5" fill="#ff5252" stroke="#b71c1c" stroke-width="1.5"/>
+      <path d="M16 30 Q18 6 44 4 Q58 3 64 13 Q40 12 36 30 Z" fill="#d32f2f" stroke="#8e1b1b" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="12" y="25" width="30" height="9" rx="4.5" fill="#fff" stroke="#cfd8dc" stroke-width="1.4"/>
+      <circle cx="65" cy="12" r="6" fill="#fff" stroke="#cfd8dc" stroke-width="1.4"/>
+      <g class="flash"><polygon points="30,34 33,27 36,34 43,37 36,40 33,47 30,40 23,37" fill="#fffde7" stroke="#ffe082" stroke-width="1.5"/></g>
+    </svg>
+    <span class="wnSpark" style="right:12px;top:10px">✨</span><span class="wnSpark" style="right:34px;top:46px;animation-delay:.9s">⭐</span>
+    <h3>Memory Wall</h3>
+    <p class="wnSay" id="wnSay"></p>
+    <div class="wnPolas" aria-hidden="true">
+      <div class="wnPola"><svg viewBox="0 0 50 60"><rect x=".5" y=".5" width="49" height="59" rx="2" fill="#fffdf6" stroke="#d7ccc8"/><rect x="5" y="5" width="40" height="38" fill="#b3e5fc"/>
+        <rect x="14" y="24" width="22" height="17" fill="#e53935"/><rect x="23" y="24" width="4" height="17" fill="#ffd54a"/><rect x="12" y="20" width="26" height="6" fill="#c62828"/>
+        <path d="M25 20 q-8 -9 -11 -2 q4 3 11 2 q7 1 11 -2 q-3 -7 -11 2z" fill="#ffd54a" stroke="#f9a825" stroke-width=".8"/>
+        <path d="M10 50 q8 -4 12 0 M27 52 q8 -4 12 0" fill="none" stroke="#e57373" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div class="wnPola"><svg viewBox="0 0 50 60"><rect x=".5" y=".5" width="49" height="59" rx="2" fill="#fffdf6" stroke="#d7ccc8"/><rect x="5" y="5" width="40" height="38" fill="#283593"/>
+        <circle cx="12" cy="12" r="1" fill="#fff"/><circle cx="38" cy="10" r="1.2" fill="#fff"/><circle cx="32" cy="20" r=".9" fill="#fff"/>
+        <path d="M25 11 L35 27 H29 L38 38 H12 L21 27 H15 Z" fill="#2e7d32" stroke="#1b5e20" stroke-width="1"/><rect x="23" y="38" width="4" height="5" fill="#6d4c41"/>
+        <polygon points="25,6 26.3,9.5 30,9.7 27.1,12 28,15.5 25,13.5 22,15.5 22.9,12 20,9.7 23.7,9.5" fill="#ffd54a"/>
+        <circle cx="22" cy="30" r="1.5" fill="#ff5252"/><circle cx="29" cy="33" r="1.5" fill="#ffd54a"/>
+        <path d="M12 52 q13 -5 26 0" fill="none" stroke="#7986cb" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div class="wnPola"><svg viewBox="0 0 50 60"><rect x=".5" y=".5" width="49" height="59" rx="2" fill="#fffdf6" stroke="#d7ccc8"/><rect x="5" y="5" width="40" height="38" fill="#e1f5fe"/>
+        <circle cx="25" cy="35" r="8.5" fill="#fff" stroke="#b0bec5"/><circle cx="25" cy="22" r="6.2" fill="#fff" stroke="#b0bec5"/>
+        <rect x="19" y="11" width="12" height="7" fill="#37474f"/><rect x="17" y="17" width="16" height="2.2" fill="#37474f"/>
+        <circle cx="23" cy="21" r=".9" fill="#263238"/><circle cx="27" cy="21" r=".9" fill="#263238"/><path d="M25 22.5 l5 1.4 l-5 1z" fill="#ff7043"/>
+        <path d="M19 27 q6 3 12 0" fill="none" stroke="#e53935" stroke-width="2.2" stroke-linecap="round"/><circle cx="25" cy="33" r="1" fill="#263238"/><circle cx="25" cy="38" r="1" fill="#263238"/>
+        <path d="M11 51 l3 -4 l3 4 l3 -4 l3 4" fill="none" stroke="#4fc3f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </div>
+    <ul class="wnIdeas">
+      <li>🛍️ Out shopping for your Santee's gift</li>
+      <li>🎁 Wrapping it up (no peeking!)</li>
+      <li>🥳 The party and the big reveal</li>
+    </ul>
+    <button class="wnBtn" id="wnAdd" type="button">📷 Add a photo</button>
+    <button class="wnBtn alt" id="wnOpen" type="button">📌 See the wall</button>
+    <div class="wnTip">🤫 Photos show as "A Secret Santa" until the party, so nobody's secret slips out.</div>
   </aside>
 </div>
 
@@ -2460,7 +2541,7 @@ function goBrief(){
     : 'Win any game to unlock clues about your Secret Santee. Win it, and you can even gamble for a different one! 🎲';
   $('#briefMine').hidden = !(!g && profile.drawn && profile.revealed);
   $('#briefHint').hidden = !(!g && profile.drawn && profile.hinted && !profile.revealed);
-  renderTodo();
+  renderTodo(); renderWallNote();
   show('brief');
 }
 $('#briefGo').onclick=()=>{ sfx.click(); show('menu'); };
@@ -2583,6 +2664,16 @@ $('#briefParty').onclick=()=>{ sfx.click(); goParty(); };
 // 10) Santa's To-Do List – a sticky note that ticks off each step, points at the next one, and says where things live
 $('#tdDeer').src=flappyIconCanvas.toDataURL();
 $('#tdGnome').src=gnomeIcon.toDataURL();
+// the Memory Wall note: a friendly nudge that changes with how far the player has got
+function renderWallNote(){
+  const p=profile; if(!p) return;
+  $('#wnSay').textContent = p.guest ? 'Snap the fun – the party, the snacks, the laughs! 📸'
+    : !p.drawn   ? 'Out shopping? Snap your gift hunt and pin it here! 📸'
+    : !p.revealed ? 'Got your Santee? Snap the shopping trip! 📸'
+    :               'Gift found? Wrapped? Snap it and pin it! 📸';
+}
+$('#wnOpen').onclick=()=>{ sfx.click(); goWall(); };
+$('#wnAdd').onclick=()=>{ sfx.click(); goWall(); $('#wallAdd').click(); };   // straight to the photo picker
 let todoSay='';
 function renderTodo(){
   const p=profile; if(!p) return;
