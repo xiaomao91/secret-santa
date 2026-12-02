@@ -3,6 +3,7 @@
 --
 --  v2 adds clues, hints and the gamble. v3 adds venue passes (a QR image per attendee) and a host flag.
 --  v4 adds the party details (venue, address, time, note) shown to signed-in people only.
+--  v5 adds the Memory Wall: photos posted by signed-in people, seen only by signed-in people.
 --  Running this whole file again upgrades an existing database and keeps all players, PINs, wishlists,
 --  clues and the draw.
 --
@@ -69,11 +70,22 @@ alter table santa.players     add column if not exists is_host  boolean not null
                               add column if not exists pass_at  timestamptz;
 -- v4: party details (venue, address, when, note) – never in the public web page, only sent after sign-in
 alter table santa.settings    add column if not exists party jsonb not null default '{}'::jsonb;
+-- v5: Memory Wall photos, and whether to show who posted them (hidden by default so the secret stays safe)
+alter table santa.settings    add column if not exists wall_names boolean not null default false;
+create table if not exists santa.photos (
+  id          uuid primary key default gen_random_uuid(),
+  player_id   uuid not null references santa.players(id) on delete cascade,
+  img         text not null,                                   -- data:image/jpeg;base64,... (shrunk on the phone)
+  caption     text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists photos_created_idx on santa.photos (created_at desc);
 
 alter table santa.settings    enable row level security;
 alter table santa.players     enable row level security;
 alter table santa.sessions    enable row level security;
 alter table santa.assignments enable row level security;
+alter table santa.photos      enable row level security;
 
 -- ---------- internal helpers (not callable from the web) ----------
 create or replace function santa.clean_text(p text) returns text
@@ -139,6 +151,8 @@ language sql stable set search_path = '' as $$
     'ok', true,
     'drawn_at', (select drawn_at from santa.settings where id = 1),
     'party', (select party from santa.settings where id = 1),
+    'wall_names', (select wall_names from santa.settings where id = 1),
+    'photo_count', (select count(*) from santa.photos),
     'members', coalesce((
       select jsonb_agg(jsonb_build_object(
                'name', p.name,
@@ -167,6 +181,30 @@ create or replace function santa.valid_pass(p text) returns boolean
 language sql immutable set search_path = '' as $$
   select p is not null and length(p) <= 450000
      and p ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$'
+$$;
+
+-- Memory Wall photos: a JPEG/PNG/WEBP data URL, shrunk on the phone before upload (max ~400 KB)
+create or replace function santa.valid_photo(p text) returns boolean
+language sql immutable set search_path = '' as $$
+  select p is not null and length(p) <= 420000
+     and p ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$'
+$$;
+
+-- The wall as everyone sees it: newest first, a page at a time. Names only when the organiser reveals them.
+create or replace function santa.wall_page(p_viewer uuid, p_before timestamptz, p_limit int, p_admin boolean) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('ok', true,
+    'names', (select wall_names from santa.settings where id = 1),
+    'total', (select count(*) from santa.photos),
+    'photos', coalesce((select jsonb_agg(x order by x->>'at' desc) from (
+        select jsonb_build_object(
+          'id', ph.id, 'img', ph.img, 'caption', ph.caption, 'at', ph.created_at,
+          'mine', p_viewer is not null and ph.player_id = p_viewer,
+          'by', case when p_admin or (select wall_names from santa.settings where id = 1) then pl.name end) as x
+        from santa.photos ph join santa.players pl on pl.id = ph.player_id
+        where p_before is null or ph.created_at < p_before
+        order by ph.created_at desc
+        limit greatest(1, least(coalesce(p_limit, 12), 24))) q), '[]'::jsonb))
 $$;
 
 -- Gamble: find someone to swap Santees with. They must not have seen hints or unwrapped yet, and after the swap
@@ -401,6 +439,42 @@ begin
   return jsonb_build_object('ok', true, 'name', p.name, 'image', p.pass_img, 'at', p.pass_at);
 end $$;
 
+-- Memory Wall: post a photo (members and guests). Up to 10 photos each, 60 on the wall in total.
+create or replace function public.ss_post_photo(p_token text, p_img text, p_caption text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := santa.player_from_token(p_token); v_cap text := santa.clean_name(p_caption);
+begin
+  if v_id is null then return santa.err('bad_token'); end if;
+  if not santa.valid_photo(p_img) then return santa.err('bad_image'); end if;
+  if length(coalesce(v_cap, '')) > 140 then return santa.err('too_long'); end if;
+  perform pg_advisory_xact_lock(7355609);
+  if (select count(*) from santa.photos where player_id = v_id) >= 10 then return santa.err('too_many_mine'); end if;
+  if (select count(*) from santa.photos) >= 60 then return santa.err('wall_full'); end if;
+  insert into santa.photos (player_id, img, caption) values (v_id, p_img, v_cap);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Memory Wall: see the photos (signed-in people only)
+create or replace function public.ss_wall(p_token text, p_before timestamptz default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := santa.player_from_token(p_token);
+begin
+  if v_id is null then return santa.err('bad_token'); end if;
+  return santa.wall_page(v_id, p_before, 12, false);
+end $$;
+
+-- Memory Wall: remove one of my own photos
+create or replace function public.ss_delete_photo(p_token text, p_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := santa.player_from_token(p_token); n int;
+begin
+  if v_id is null then return santa.err('bad_token'); end if;
+  delete from santa.photos where id = p_id and player_id = v_id;
+  get diagnostics n = row_count;
+  if n = 0 then return santa.err('not_yours'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- Sign out this phone
 create or replace function public.ss_logout(p_token text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -531,6 +605,20 @@ begin
        where id = 1;
       return jsonb_build_object('ok', true, 'party', (select party from santa.settings where id = 1));
 
+    -- Memory Wall moderation
+    when 'wall' then
+      return santa.wall_page(null, nullif(p_arg ->> 'before', '')::timestamptz, 24, true);
+
+    when 'delete_photo' then
+      delete from santa.photos where id = nullif(p_arg ->> 'id', '')::uuid;
+      get diagnostics n = row_count;
+      if n = 0 then return santa.err('unknown_photo'); end if;
+      return jsonb_build_object('ok', true);
+
+    when 'set_wall_names' then
+      update santa.settings set wall_names = (p_arg ->> 'show') = 'true' where id = 1;
+      return jsonb_build_object('ok', true);
+
     when 'set_group_password' then
       if length(v_pw) < 4 then return santa.err('too_short'); end if;
       update santa.settings set group_pw_hash = extensions.crypt(lower(v_pw), extensions.gen_salt('bf', 8)) where id = 1;
@@ -561,6 +649,9 @@ revoke execute on function public.ss_admin(text, text, jsonb)     from public;
 revoke execute on function public.ss_hint(text, boolean)                from public;
 revoke execute on function public.ss_gamble(text)                        from public;
 revoke execute on function public.ss_my_pass(text)                       from public;
+revoke execute on function public.ss_post_photo(text, text, text)        from public;
+revoke execute on function public.ss_wall(text, timestamptz)             from public;
+revoke execute on function public.ss_delete_photo(text, uuid)            from public;
 
 grant execute on function public.ss_names(text)                   to anon, authenticated;
 grant execute on function public.ss_claim(text, text, text)       to anon, authenticated;
@@ -573,3 +664,6 @@ grant execute on function public.ss_admin(text, text, jsonb)      to anon, authe
 grant execute on function public.ss_hint(text, boolean)                 to anon, authenticated;
 grant execute on function public.ss_gamble(text)                         to anon, authenticated;
 grant execute on function public.ss_my_pass(text)                        to anon, authenticated;
+grant execute on function public.ss_post_photo(text, text, text)         to anon, authenticated;
+grant execute on function public.ss_wall(text, timestamptz)              to anon, authenticated;
+grant execute on function public.ss_delete_photo(text, uuid)             to anon, authenticated;

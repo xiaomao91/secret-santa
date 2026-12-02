@@ -24,8 +24,8 @@
   #snow{position:fixed;inset:0;z-index:0;pointer-events:none}
   /* night village scene – only on splash (page 1) and menu (page 2) */
   #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]):not([data-screen="pass"]):not([data-screen="party"]) #scene,
-  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]):not([data-screen="pass"]):not([data-screen="party"]) .sky{display:none}
+  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]):not([data-screen="pass"]):not([data-screen="party"]):not([data-screen="wall"]) #scene,
+  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]):not([data-screen="pass"]):not([data-screen="party"]):not([data-screen="wall"]) .sky{display:none}
   .titleRow{display:flex;align-items:center;justify-content:center;gap:10px}
   .titleRow .em{font-size:clamp(2rem,9vw,2.6rem);line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
 
@@ -330,6 +330,38 @@
   #passFull[hidden]{display:none}
   #passFull img{max-width:100%;max-height:100%;object-fit:contain}
   .btn.edit{background:linear-gradient(#7e57c2,#4a148c);box-shadow:0 5px 0 #2d0c57,0 10px 20px rgba(0,0,0,.4)}
+  .btn.memo{background:linear-gradient(#26c6da,#00838f);box-shadow:0 5px 0 #004d55,0 10px 20px rgba(0,0,0,.4)}
+  .btn.memo:active{box-shadow:0 2px 0 #004d55}
+  /* ---------- Memory Wall: a cork board of pinned polaroids ---------- */
+  #wall .panel{width:min(760px,100%)}
+  .wallTop{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 6px}
+  .wallTop .btn{margin-top:0}
+  .wallCount{font-size:.82rem;opacity:.85;margin:2px 0 8px}
+  .cork{border-radius:14px;padding:22px 12px 18px;min-height:220px;box-shadow:inset 0 0 0 6px #6d4c2f,inset 0 0 0 8px #4e342e,inset 0 6px 18px rgba(0,0,0,.45);
+    background:radial-gradient(circle at 20% 30%,rgba(0,0,0,.08) 1px,transparent 2px) 0 0/9px 9px,radial-gradient(circle at 70% 60%,rgba(255,255,255,.06) 1px,transparent 2px) 3px 4px/11px 11px,linear-gradient(135deg,#c99a63,#b8854f 50%,#c69560)}
+  .polaroids{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 14px;align-items:start}
+  .pola{position:relative;background:#fffdf6;padding:9px 9px 12px;border-radius:3px;box-shadow:0 8px 16px rgba(0,0,0,.4);cursor:zoom-in;
+    rotate:var(--r);transition:rotate .2s,transform .2s;border:0;font:inherit;color:#3e2723;text-align:center;width:100%}
+  .pola:hover{rotate:0deg;transform:scale(1.04);z-index:2}
+  .pola::before{content:"";position:absolute;top:-9px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,var(--pin2),var(--pin) 60%,rgba(0,0,0,.5));box-shadow:0 3px 4px rgba(0,0,0,.45)}
+  .pola img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#eee;border-radius:2px}
+  .pola .cap{font-family:var(--f-title);font-weight:700;font-size:1.02rem;line-height:1.15;margin-top:7px;min-height:1.1em;word-break:break-word}
+  .pola .who{display:block;font:500 .68rem var(--f-body);opacity:.7;margin-top:3px}
+  .pola .mineTag{position:absolute;top:6px;right:6px;background:#00838f;color:#fff;font:700 .62rem var(--f-body);padding:2px 7px;border-radius:999px}
+  .wallEmpty{color:#4e342e;background:rgba(255,253,246,.85);border-radius:12px;padding:18px;max-width:320px;margin:30px auto;font-weight:600;line-height:1.45;rotate:-1.5deg}
+  #wallMore{margin-top:14px}
+  #wallView{position:fixed;inset:0;z-index:70;background:rgba(5,10,20,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px}
+  #wallView[hidden]{display:none}
+  #wallView img{max-width:100%;max-height:72vh;object-fit:contain;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.6);background:#fff}
+  #wallViewCap{color:#fff;font-weight:600;text-align:center;max-width:520px;line-height:1.4}
+  #wallViewCap small{display:block;opacity:.7;font-weight:500;margin-top:3px}
+  .wallViewBtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .wallViewBtns .btn{margin-top:0}
+  #wallPost{position:fixed;inset:0;z-index:72;background:rgba(5,10,20,.9);display:flex;align-items:center;justify-content:center;padding:16px}
+  #wallPost[hidden]{display:none}
+  #wallPost .panel{width:min(380px,100%)}
+  #wallPrev{display:block;width:100%;max-height:46vh;object-fit:contain;border-radius:6px;background:#fff;margin:6px 0 10px}
   .btn.edit:active{box-shadow:0 2px 0 #2d0c57}
   .saved{display:inline-block;background:rgba(67,160,71,.25);border:1px solid rgba(105,240,174,.6);border-radius:999px;padding:4px 14px;font-size:.9rem}
 
@@ -657,6 +689,43 @@
   </div>
 </div>
 
+<!-- MEMORY WALL (photos everyone posts; only signed-in people can see them) -->
+<div id="wall" class="screen form">
+  <div class="panel">
+    <div class="pEmoji">📸</div>
+    <h2>Memory Wall</h2>
+    <p id="wallSub">Snap your gift hunt – shopping, wrapping, the big reveal – and pin it here for everyone to enjoy.</p>
+    <div class="wallTop">
+      <button class="btn memo" type="button" id="wallAdd">📷 Add a photo</button>
+      <button class="btn ghost" type="button" id="wallRefresh">↻ Refresh</button>
+    </div>
+    <div class="wallCount" id="wallCount"></div>
+    <div class="err" id="wallErr" role="alert"></div>
+    <div class="cork"><div class="polaroids" id="wallGrid"></div><div id="wallEmpty" class="wallEmpty" hidden>📌 No memories yet – be the first to pin a photo of your gift hunt!</div></div>
+    <button class="btn ghost" type="button" id="wallMore" hidden>Show older photos ▾</button>
+    <button class="btn ghost" type="button" id="wallBack">← Back</button>
+  </div>
+</div>
+<input type="file" id="wallFile" accept="image/*" hidden>
+<div id="wallPost" hidden role="dialog" aria-label="Post a photo">
+  <form class="panel" id="wallPostForm" autocomplete="off">
+    <h2 style="font-size:1.6rem">📌 Pin this memory</h2>
+    <img id="wallPrev" alt="Photo preview">
+    <input class="txt" id="wallCap" maxlength="140" placeholder="Add a caption (optional) – e.g. Found the perfect gift! 🎁" aria-label="Caption">
+    <div class="err" id="wallPostErr" role="alert"></div>
+    <button class="btn memo" type="submit" id="wallPostGo">📌 Pin it to the wall</button>
+    <button class="btn ghost" type="button" id="wallPostCancel">Cancel</button>
+  </form>
+</div>
+<div id="wallView" hidden>
+  <img id="wallViewImg" alt="Memory photo">
+  <div id="wallViewCap"></div>
+  <div class="wallViewBtns">
+    <button class="btn ghost" type="button" id="wallViewDel" hidden>🗑 Remove my photo</button>
+    <button class="btn" type="button" id="wallViewClose">✕ Close</button>
+  </div>
+</div>
+
 <!-- PARTY INVITATION (details come from the database after sign-in) -->
 <div id="party" class="screen form">
   <div class="panel">
@@ -710,6 +779,7 @@
     <button class="btn big" type="button" id="briefGo">🎮 Let's play!</button>
     <button class="btn venue" type="button" id="briefParty" hidden>💌 Party invitation</button>
     <button class="btn venue" type="button" id="briefPass" hidden>🎟️ My venue pass</button>
+    <button class="btn memo" type="button" id="briefWall">📸 Memory Wall</button>
     <button class="btn edit" type="button" id="briefEdit" hidden>✏️ Edit my wishlist</button>
     <button class="btn ghost" type="button" id="switchUser">🔄 Not you? Switch player</button>
   </div>
@@ -2015,8 +2085,9 @@ function show(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active', s.id===id));
   document.body.dataset.screen = id;
   const pf=document.getElementById('passFull'); if(pf && id!=='pass') pf.hidden=true;
+  const wv=document.getElementById('wallView'); if(wv && id!=='wall') wv.hidden=true;
   if(!popping){ try{ if(!(history.state && history.state.s===id)) history.pushState({s:id},''); }catch(e){} }
-  sceneOn = ['splash','menu','gate','join','wish','brief','mine','hint','pass','party'].includes(id);
+  sceneOn = ['splash','menu','gate','join','wish','brief','mine','hint','pass','party','wall'].includes(id);
 }
 function overlay(icon,title,txt,btn,onBtn,showSecond=true){
   $('#ovIcon').innerHTML=icon; $('#ovTitle').textContent=title; $('#ovText').textContent=txt;
@@ -2186,6 +2257,15 @@ async function mockApi(fn,a){
       if(!me) return { error:'bad_token' };
       if(PV.guest || !pvP(me).has_pass) return { error:'no_pass' };
       return realApi('ss_admin',{ p_admin_pw:groupPw, p_action:'get_pass', p_arg:{ name:me } });
+    case 'ss_wall': {
+      if(!me) return { error:'bad_token' };
+      const r=await realApi('ss_admin',{ p_admin_pw:groupPw, p_action:'wall', p_arg:{ before:a.p_before||'' } });
+      if(!r.ok) return r;
+      (r.photos||[]).forEach(p=>{ p.mine=false; if(!r.names) p.by=null; });   // show what players see
+      return r;
+    }
+    case 'ss_post_photo': case 'ss_delete_photo':
+      return { error:'preview' };
     case 'ss_logout': PV.me=null; PV.guest=false; return { ok:true };
   }
   return { error:'server' };
@@ -2384,6 +2464,118 @@ function goBrief(){
 }
 $('#briefGo').onclick=()=>{ sfx.click(); show('menu'); };
 $('#briefEdit').onclick=()=>{ sfx.click(); goWish(); };
+$('#briefWall').onclick=()=>{ sfx.click(); goWall(); };
+
+// 11) Memory Wall – photos everyone posts. Photos are shrunk on this phone first, stored in the private database,
+//     and only ever shown to signed-in people. Posters stay anonymous until the organiser reveals the names.
+const PHOTO_RE=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+let wallSeq=0, wallOldest=null, wallNames=false, wallPhotos=[], wallOpen=null;
+const PINS=[['#e53935','#ff8a80'],['#43a047','#a5d6a7'],['#ffb300','#ffe082'],['#1e88e5','#90caf9'],['#8e24aa','#e1bee7']];
+function wallCard(p,i){
+  const b=document.createElement('button'); b.type='button'; b.className='pola';
+  const pin=PINS[(i*7+3)%PINS.length]; b.style.setProperty('--pin',pin[0]); b.style.setProperty('--pin2',pin[1]);
+  b.style.setProperty('--r',(((i*37)%9)-4)*.9+'deg');
+  const im=document.createElement('img'); im.alt='Memory photo'; im.loading='lazy';
+  if(typeof p.img==='string' && PHOTO_RE.test(p.img)) im.src=p.img;
+  const cap=document.createElement('div'); cap.className='cap'; cap.textContent=p.caption||'🎄';
+  const who=document.createElement('span'); who.className='who';
+  who.textContent=(p.by ? '— '+p.by : '— A Secret Santa 🎅')+' · '+wallWhen(p.at);
+  cap.appendChild(who);
+  b.append(im,cap);
+  if(p.mine){ const t=document.createElement('span'); t.className='mineTag'; t.textContent='YOURS'; b.appendChild(t); }
+  b.onclick=()=>openWallPhoto(p);
+  return b;
+}
+function wallWhen(at){ const d=new Date(at); return isNaN(d) ? '' : d.toLocaleDateString([], {day:'numeric',month:'short'}); }
+async function loadWall(more){
+  const seq=++wallSeq, err=$('#wallErr'); err.textContent='';
+  if(!more){ wallPhotos=[]; wallOldest=null; $('#wallGrid').textContent=''; $('#wallCount').textContent='Loading the memories… 📸'; }
+  const r=await api('ss_wall',{ p_token:token(), p_before: more ? wallOldest : null });
+  if(seq!==wallSeq) return;
+  if(!r.ok){
+    if(r.error==='bad_token'){ await signOut(); return showGate(MSG.bad_token); }
+    $('#wallCount').textContent=''; say(err,r.error); return;
+  }
+  wallNames=!!r.names;
+  const got=(r.photos||[]).filter(p=>p && typeof p.img==='string' && PHOTO_RE.test(p.img));
+  got.forEach((p,i)=>$('#wallGrid').appendChild(wallCard(p,wallPhotos.length+i)));
+  wallPhotos=wallPhotos.concat(got);
+  if(got.length) wallOldest=got[got.length-1].at;
+  const total=Number(r.total)||0;
+  $('#wallCount').textContent = total ? total+' memor'+(total===1?'y':'ies')+' pinned'+(wallNames?'':' · posters stay secret until the party 🤫') : '';
+  $('#wallEmpty').hidden = total>0;
+  $('#wallMore').hidden = wallPhotos.length>=total || !got.length;
+}
+function goWall(){ if(!profile){ show('splash'); return; } show('wall'); loadWall(false); }
+$('#wallRefresh').onclick=()=>busy($('#wallRefresh'), async ()=>{ sfx.click(); await loadWall(false); });
+$('#wallMore').onclick=()=>busy($('#wallMore'), async ()=>{ sfx.click(); await loadWall(true); });
+$('#wallBack').onclick=()=>{ sfx.click(); goBrief(); };
+
+// view one photo large
+function openWallPhoto(p){
+  wallOpen=p; $('#wallViewImg').src=p.img;
+  const c=$('#wallViewCap'); c.textContent=p.caption||'';
+  const s=document.createElement('small'); s.textContent=(p.by ? p.by : 'A Secret Santa 🎅')+' · '+wallWhen(p.at); c.appendChild(s);
+  $('#wallViewDel').hidden=!p.mine; $('#wallViewDel').textContent='🗑 Remove my photo';
+  $('#wallView').hidden=false; sfx.click();
+}
+let delArmed=false;
+$('#wallViewClose').onclick=()=>{ $('#wallView').hidden=true; delArmed=false; };
+$('#wallView').addEventListener('click',e=>{ if(e.target.id==='wallView') { $('#wallView').hidden=true; delArmed=false; } });
+$('#wallViewDel').onclick=()=>busy($('#wallViewDel'), async ()=>{
+  if(!wallOpen) return;
+  if(!delArmed){ delArmed=true; $('#wallViewDel').textContent='🗑 Sure? Tap again to remove'; return; }
+  delArmed=false;
+  const r=await api('ss_delete_photo',{ p_token:token(), p_id:wallOpen.id });
+  if(r.ok){ $('#wallView').hidden=true; await loadWall(false); return; }
+  if(r.error==='bad_token'){ await signOut(); return showGate(MSG.bad_token); }
+  $('#wallView').hidden=true; say($('#wallErr'),r.error, r.error==='not_yours' ? 'That photo is already gone.' : '');
+});
+
+// add a photo: pick → shrink on this phone (max ~300 KB) → caption → pin
+let wallData=null;
+$('#wallAdd').onclick=()=>{ sfx.click(); const f=$('#wallFile'); f.value=''; f.click(); };
+async function shrinkPhoto(file){
+  if(!file || file.size>25*1024*1024) throw new Error('size');
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+    if(!img.naturalWidth) throw new Error('empty');
+    for(const max of [1280,1080,900,720,560]){
+      const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+      const w=Math.max(1,Math.round(img.naturalWidth*k)), hh=Math.max(1,Math.round(img.naturalHeight*k));
+      const c=document.createElement('canvas'); c.width=w; c.height=hh;
+      const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,hh); x.drawImage(img,0,0,w,hh);
+      for(const q of [.86,.78,.68,.58]){ const d=c.toDataURL('image/jpeg',q); if(d.length<=400000) return d; }   // ~300 KB max: sharp, still light
+    }
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+}
+$('#wallFile').addEventListener('change', async ()=>{
+  const file=$('#wallFile').files[0]; if(!file) return;
+  const err=$('#wallErr'); err.className='err ok'; err.textContent='Getting your photo ready… 📸';
+  let d=null;
+  try{ d=await shrinkPhoto(file); }catch(e){ d=null; }
+  err.className='err'; err.textContent='';
+  if(!d){ err.textContent="Couldn't use that picture – try a different photo (JPG or PNG)."; return; }
+  wallData=d; $('#wallPrev').src=d; $('#wallCap').value=''; $('#wallPostErr').textContent=''; $('#wallPost').hidden=false;
+  setTimeout(()=>$('#wallCap').focus(),60);
+});
+$('#wallPostCancel').onclick=()=>{ $('#wallPost').hidden=true; wallData=null; $('#wallPrev').removeAttribute('src'); };
+$('#wallPostForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  busy($('#wallPostGo'), async ()=>{
+    if(!wallData) return;
+    const r=await api('ss_post_photo',{ p_token:token(), p_img:wallData, p_caption:$('#wallCap').value.trim() });
+    if(r.ok){ $('#wallPost').hidden=true; wallData=null; sfx.win(); confetti(); await loadWall(false); return; }
+    if(r.error==='bad_token'){ $('#wallPost').hidden=true; await signOut(); return showGate(MSG.bad_token); }
+    say($('#wallPostErr'),r.error,
+        r.error==='too_many_mine' ? "You've pinned 10 photos already – remove one to add another." :
+        r.error==='wall_full' ? 'The wall is full! Ask Santa to make some room.' :
+        r.error==='too_long' ? 'Captions can be up to 140 characters.' :
+        r.error==='bad_image' ? "Couldn't use that picture – try another one." : '');
+  });
+});
 $('#briefPass').onclick=()=>{ sfx.click(); goPass(); };
 $('#briefParty').onclick=()=>{ sfx.click(); goParty(); };
 
@@ -2417,7 +2609,7 @@ function renderTodo(){
       { id:'choose', title:'Keep your Santee – or 🎲 gamble once', done:chose,
         sub: (p.hinted && !chose) ? 'Tap 🔎 Back to my clues to make your choice.' : 'Only a win earns a gamble: a mystery swap with someone who hasn\'t played yet, and it\'s final. Once you\'ve seen your clues, your Santee is locked – no one can swap them away.' },
       { id:'shop', title:'Buy their gift 🎁',
-        sub: chose ? 'Name & wishlist: tap 🎁 My Secret Santee.' : 'Their name & wishlist will live in 🎁 My Secret Santee.' },
+        sub: (chose ? 'Name & wishlist: tap 🎁 My Secret Santee.' : 'Their name & wishlist will live in 🎁 My Secret Santee.')+' Snap your gift hunt for the 📸 Memory Wall!' },
       partyStep ];
     todoSay = !drawn  ? "I'll draw the names once everyone's in! 🎅"
             : !played ? 'The names are drawn – go win a game! 🎮'
@@ -2676,6 +2868,7 @@ function goBack(){
     case 'hint':  goBrief(); break;
     case 'pass':  goBrief(); break;
     case 'party': goBrief(); break;
+    case 'wall':  goBrief(); break;
     case 'menu':  profile ? goBrief() : show('splash'); break;
     case 'stage': case 'reveal': show('menu'); break;
     default: show('splash');
@@ -2689,14 +2882,14 @@ addEventListener('popstate', e=>{
   let id=(e.state && e.state.s) || 'splash';
   if(id==='stage'||id==='reveal') id='menu';
   if(id==='hint') id='brief';
-  if(!profile && (id==='wish'||id==='brief'||id==='menu'||id==='mine'||id==='pass'||id==='party')) id='splash';
+  if(!profile && (id==='wish'||id==='brief'||id==='menu'||id==='mine'||id==='pass'||id==='party'||id==='wall')) id='splash';
   if(id==='mine' && !(profile && !profile.guest && profile.revealed)) id='brief';
   if(profile && profile.guest && id==='wish') id='join';
   if(id==='join' && !groupPw) id='gate';
   popping=true;
   try{
     leaveGame();
-    if(id==='join') goJoin(); else if(id==='wish') goWish(); else if(id==='brief') goBrief(); else if(id==='mine') goMine(); else if(id==='pass') goPass(); else if(id==='party') goParty();
+    if(id==='join') goJoin(); else if(id==='wish') goWish(); else if(id==='brief') goBrief(); else if(id==='mine') goMine(); else if(id==='pass') goPass(); else if(id==='party') goParty(); else if(id==='wall') goWall();
     else if(id==='gate'){ $('#pwErr').textContent=''; show('gate'); }
     else show(id);
   } finally { popping=false; }
@@ -2716,6 +2909,7 @@ if(PREVIEW){
   MSG.bad_password='Wrong admin password 🔐';
   MSG.locked='Too many wrong tries 🔒 Wait a few minutes, then try again.';
   MSG.need_two='Add at least 2 players on the admin page first.';
+  MSG.preview='Preview mode – photos can be looked at, but not posted or removed.';
   $('#gate h2').textContent='Organiser preview 🧪';
   $('#gate p').textContent='Enter your ADMIN password. It only loads the names, clues and wishlists – nothing is saved and the real draw is not touched.';
   $('#pw').placeholder='Admin password';

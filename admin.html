@@ -53,6 +53,11 @@
   dialog h3{margin:0 0 4px}
   .qrBox{background:#fff;border-radius:12px;padding:10px;margin-top:8px}
   .qrBox img{display:block;width:100%;height:auto}
+  .wallGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}
+  .wallItem{background:#fffdf6;color:#3e2723;border-radius:6px;padding:6px;font-size:.78rem;line-height:1.3}
+  .wallItem img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:3px;cursor:zoom-in}
+  .wallItem b{display:block;margin-top:4px}
+  .wallItem button{margin-top:6px;width:100%;color:#b71c1c;border-color:#e57373;background:#fff}
   @media(max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -122,6 +127,15 @@
     </div>
 
     <div class="card">
+      <h2>📸 Memory Wall</h2>
+      <p class="note" style="margin-top:0">Photos everyone pins of their gift hunt. Only signed-in people can see them. Posters stay anonymous to players until you reveal them – at the party is a fun moment.</p>
+      <div class="row" style="margin-top:8px"><button type="button" id="wallReveal">🎭 Reveal who posted</button><button type="button" id="wallLoad">↻ Load photos</button></div>
+      <p class="note" id="wallInfo"></p>
+      <div class="wallGrid" id="wallList"></div>
+      <div class="row" style="margin-top:8px"><button type="button" id="wallMoreA" class="hide">Show older ▾</button></div>
+    </div>
+
+    <div class="card">
       <h2>🎈 Guests (not in the draw)</h2>
       <div id="guests"></div>
     </div>
@@ -170,7 +184,7 @@ const ERR={ network:"Can't reach the database. Check your internet.", server:'So
   draw_exists:'The names are already drawn, so the list is locked. Undo the draw first.',
   name_taken:'That name is already used.', bad_name:'Names can be up to 20 characters.', unknown_name:'No such player.',
   too_short:'That password is too short.', too_long:'That clue is too long (200 characters max).', unknown_action:'Unknown action.',
-  bad_image:'That image could not be saved. Use a PNG or JPG.', no_pass:'No pass uploaded yet.' };
+  bad_image:'That image could not be saved. Use a PNG or JPG.', no_pass:'No pass uploaded yet.', unknown_photo:'That photo is already gone.' };
 const msgFor=r=>r.error==='bad_password' ? ('Wrong admin password. '+(r.left!=null ? r.left+' tries left.' : ''))
   : r.error==='locked' ? 'Too many wrong tries 🔒 Wait '+r.minutes+' minute(s).' : (ERR[r.error]||ERR.server);
 function note(text,good){ const e=$('#topMsg'); e.textContent=text; e.className='err'+(good?' ok':''); }
@@ -207,6 +221,9 @@ function render(r){
   $('#sGuests').textContent=g.length;
   const needPass=m.filter(x=>!x.host).concat(g);
   $('#sPass').textContent=needPass.filter(x=>x.has_pass).length+'/'+needPass.length;
+  wallNamesOn=!!r.wall_names;
+  $('#wallReveal').textContent = wallNamesOn ? '🙈 Hide who posted' : '🎭 Reveal who posted';
+  $('#wallInfo').textContent = (Number(r.photo_count)||0)+' photo'+(Number(r.photo_count)===1?'':'s')+' on the wall · posters are '+(wallNamesOn?'SHOWN to everyone':'hidden from players');
   $('#status').textContent = drawn ? '✅ Names drawn' : '⏳ Not drawn yet';
   if(!partyDirty){ const p=(r.party && typeof r.party==='object') ? r.party : {};
     $('#pfVenue').value=p.venue||''; $('#pfAddr').value=p.address||''; $('#pfWhen').value=p.when||''; $('#pfNote').value=p.note||''; }
@@ -265,6 +282,35 @@ function render(r){
     const bt=el('button','sm','Remove'); bt.type='button'; bt.onclick=()=>act('remove_guest',{name:x.name},x.name+' removed.'); h.appendChild(bt); d.appendChild(h); d.appendChild(passRow(x,true)); gb.appendChild(d); });
   if(!g.length) gb.appendChild(el('div','none','No guests yet.'));
 }
+
+// ---------- Memory Wall moderation ----------
+let wallNamesOn=false, wallOldestA=null;
+const PHOTO_RE=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+async function loadWallA(more){
+  if(!more){ wallOldestA=null; $('#wallList').textContent=''; }
+  const r=await rpc('wall',{ before: more ? wallOldestA : '' });
+  if(!r.ok){ note(msgFor(r)); return; }
+  (r.photos||[]).forEach(p=>{
+    if(typeof p.img!=='string' || !PHOTO_RE.test(p.img)) return;
+    const d=el('div','wallItem'); const im=document.createElement('img'); im.src=p.img; im.alt='Memory photo';
+    im.onclick=()=>openDlg('📸 '+(p.caption||'Memory'), p.img, 'Posted by '+(p.by||'?')+' · '+new Date(p.at).toLocaleString(), false);
+    d.appendChild(im); d.appendChild(el('b',null,p.caption||'—')); d.appendChild(el('span',null,'by '+(p.by||'?')));
+    const del=el('button','sm','🗑 Remove'); del.type='button';
+    del.onclick=async ()=>{ if(!confirm('Remove this photo from the Memory Wall for everyone?')) return; const x=await rpc('delete_photo',{ id:p.id }); if(!x.ok){ note(msgFor(x)); return; } await refresh('Photo removed.',true); await loadWallA(false); };
+    d.appendChild(del); $('#wallList').appendChild(d);
+  });
+  const got=r.photos||[]; if(got.length) wallOldestA=got[got.length-1].at;
+  $('#wallMoreA').classList.toggle('hide', !got.length || $('#wallList').children.length>=Number(r.total));
+  if(!$('#wallList').children.length) $('#wallList').appendChild(el('div','none','No photos yet.'));
+}
+$('#wallLoad').onclick=()=>loadWallA(false);
+$('#wallMoreA').onclick=()=>loadWallA(true);
+$('#wallReveal').onclick=async ()=>{
+  const show=!wallNamesOn;
+  if(show && !confirm('Show everyone who posted each photo? Do this at the party, once all gifts are given – it can give away who bought for whom.')) return;
+  const r=await act('set_wall_names',{ show }, show ? 'Posters are now shown on the Memory Wall 🎭' : 'Posters are hidden again 🙈');
+  if(r && r.ok) await loadWallA(false);
+};
 
 // ---------- party details ----------
 let partyDirty=false;
