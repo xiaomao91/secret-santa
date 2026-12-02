@@ -24,8 +24,8 @@
   #snow{position:fixed;inset:0;z-index:0;pointer-events:none}
   /* night village scene – only on splash (page 1) and menu (page 2) */
   #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]) #scene,
-  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]) .sky{display:none}
+  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]) #scene,
+  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]):not([data-screen="hint"]) .sky{display:none}
   .titleRow{display:flex;align-items:center;justify-content:center;gap:10px}
   .titleRow .em{font-size:clamp(2rem,9vw,2.6rem);line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
 
@@ -136,6 +136,12 @@
   .nm .tick{color:#9cffb7;font-weight:700}
   .btn:disabled,.nm:disabled{opacity:.6;cursor:wait}
   .btn.busy{animation:none}
+  .clue{background:linear-gradient(160deg,#fffbe6,#ffe8a3);color:#5a1414;border-radius:16px;padding:14px 16px 13px;margin:10px 0 0;
+    text-align:left;outline:2px dashed rgba(139,26,26,.4);outline-offset:-7px;box-shadow:0 0 26px rgba(255,200,60,.4);animation:ticketIn .55s cubic-bezier(.2,1.5,.4,1)}
+  .clue small{display:block;font-weight:700;font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;opacity:.7}
+  .clue p{margin:5px 0 0;font-size:1.08rem;font-weight:600;line-height:1.35;opacity:1}
+  .hintBtns{display:flex;flex-direction:column;align-items:center}
+  #hintCount{font-family:var(--f-title);font-weight:700;font-size:2rem;color:var(--gold);margin-top:12px;text-shadow:0 2px 0 #7a1010}
   #mine .ticket{margin:10px auto 0}
   #mineWho{white-space:normal;word-break:break-word}
   #mineMoreHead{margin-top:12px}
@@ -348,13 +354,31 @@
   </form>
 </div>
 
+<!-- CLUES (after a game: hints about the Santee, never the name or wishlist; then keep or gamble) -->
+<div id="hint" class="screen form">
+  <div class="panel">
+    <div class="pEmoji">🕵️</div>
+    <h2>Who's your Secret Santee?</h2>
+    <p id="hintSub"></p>
+    <div class="clue" id="clue1Box" hidden><small>Hint #1 · The character</small><p id="clue1"></p></div>
+    <div class="clue" id="clue2Box" hidden><small>Hint #2</small><p id="clue2"></p></div>
+    <button class="btn ghost" type="button" id="hintMore" hidden>🔎 Show Hint #2</button>
+    <div id="hintCount" hidden></div>
+    <div class="err" id="hintErr" role="alert"></div>
+    <div class="hintBtns" id="hintChoice" hidden>
+      <button class="btn alt" type="button" id="hintKeep">🎁 Keep this Santee</button>
+      <button class="btn" type="button" id="hintGamble">🎲 Gamble for another</button>
+    </div>
+  </div>
+</div>
+
 <!-- MY SECRET SANTEE (keepsake page, only after the player has unwrapped) -->
 <div id="mine" class="screen form">
   <div class="panel">
     <div class="pEmoji">🎁</div>
     <h2>My Secret Santee</h2>
     <div class="ticket" id="mineTicket" hidden>
-      <div class="kicker">🎅 You are the Secret Santa of</div>
+      <div class="kicker" id="mineKick">🎅 You are the Secret Santa of</div>
       <div class="who" id="mineWho"></div>
       <h3>🎄 Their wishlist</h3>
       <ul id="mineWish"></ul>
@@ -376,6 +400,7 @@
     <h2 id="briefTitle"></h2>
     <div class="saved" id="briefSaved"></div>
     <p id="briefMsg"></p>
+    <button class="btn alt big" type="button" id="briefHint" hidden>🔎 Back to my clues</button>
     <button class="btn alt big" type="button" id="briefMine" hidden>🎁 My Secret Santee</button>
     <button class="btn big" type="button" id="briefGo">🎮 Let's play!</button>
     <button class="btn ghost" type="button" id="switchUser">🔄 Not you? Switch player</button>
@@ -392,7 +417,7 @@
     <button class="card" data-game="shoot" style="--c:#ffb300"><span class="ic" id="gnomeIc"></span><span class="tx"><b>Shoot the Farm Spirit</b><small>Shoot the gnomes. Beware of the Grumbles!</small></span><span class="go">▶</span></button>
   </div>
   <div class="roster" id="roster"><div class="lbl">🎁 In this year's exchange</div></div>
-  <div class="note">🎮 Win any game to unwrap your Secret Santee. After 3 failed tries, Santa lets you through anyway.</div>
+  <div class="note">🎮 Win a game to unlock clues about your Secret Santee, and a chance to gamble for another. After 3 failed tries, Santa shows you the clues anyway.</div>
 </div>
 
 <!-- GAME -->
@@ -1575,7 +1600,7 @@ function show(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active', s.id===id));
   document.body.dataset.screen = id;
   if(!popping){ try{ if(!(history.state && history.state.s===id)) history.pushState({s:id},''); }catch(e){} }
-  sceneOn = ['splash','menu','gate','join','wish','brief','mine'].includes(id);
+  sceneOn = ['splash','menu','gate','join','wish','brief','mine','hint'].includes(id);
 }
 function overlay(icon,title,txt,btn,onBtn,showSecond=true){
   $('#ovIcon').innerHTML=icon; $('#ovTitle').textContent=title; $('#ovText').textContent=txt;
@@ -1592,11 +1617,15 @@ function finish(win, why){
   if(state!=='playing') return; state='over';
   if(win){
     burst(W/2,H/2,'#ffd54a',40); sfx.win();
-    overlay('🎉','You did it!','Opening your gift…','',null,false);
-    setTimeout(()=>{ $('#overlay').classList.add('hidden'); reveal(); }, 1000);
+    const member=!!(profile && !profile.guest);
+    overlay('🎉','You did it!', member ? 'Unlocking your clues… 🕵️' : 'Opening your gift…','',null,false);
+    setTimeout(()=>{ $('#overlay').classList.add('hidden'); startHints(true); }, 1000);
   } else {
     attempts++; sfx.fail();
-    if(attempts>=3) overlay('🎅','Santa takes pity','You tried 3 times – Santa lets you open the gift anyway!','Open my gift',()=>reveal(),false);
+    const member=!!(profile && !profile.guest);
+    if(attempts>=3) overlay('🎅','Santa takes pity',
+      member ? 'You tried 3 times – Santa will show you the clues, then reveal your Secret Santee. No gamble this time!' : 'You tried 3 times – Santa lets you open the gift anyway!',
+      member ? '🕵️ Show my clues' : 'Open my gift', ()=>startHints(false), false);
     else overlay('💥',why,'Attempt '+attempts+' of 3. Try again!','Try again',()=>prepare());
   }
 }
@@ -1661,7 +1690,7 @@ async function loadMe(){
   const r=await api('ss_me',{ p_token:t });
   if(r.ok){
     profile={ name:String(r.name), guest:!!r.guest, wishes:Array.isArray(r.wishes)?r.wishes.map(String):[],
-              drawn:!!r.drawn, revealed:!!r.revealed };
+              drawn:!!r.drawn, revealed:!!r.revealed, hinted:!!r.hinted };
     MEMBERS=Array.isArray(r.members)?r.members.map(String):[]; renderRoster();
     return 'ok';
   }
@@ -1801,12 +1830,84 @@ function goBrief(){
     ? 'The games are open to everyone. Play for glory – there is no gift to buy!'
     : !profile.drawn ? "Santa hasn't drawn the names yet ⏳ Warm up on the games now, and come back after the draw to unwrap your Secret Santee!"
     : profile.revealed ? "You've unwrapped your Secret Santee 🎁 Check who it is, and what they'd love, any time."
-    : 'Your Secret Santee will be given based on your performance in the next section. Pick a game and play well! 🎮';
+    : profile.hinted ? "You've seen your clues 🔎 Go back and make your choice – your Secret Santee is waiting!"
+    : 'Win any game to unlock clues about your Secret Santee. Win it, and you can even gamble for a different one! 🎲';
   $('#briefMine').hidden = !(!g && profile.drawn && profile.revealed);
+  $('#briefHint').hidden = !(!g && profile.drawn && profile.hinted && !profile.revealed);
   show('brief');
 }
 $('#briefGo').onclick=()=>{ sfx.click(); show('menu'); };
 $('#briefMine').onclick=()=>{ sfx.click(); goMine(); };
+$('#briefHint').onclick=()=>{ sfx.click(); startHints(false); };   // the first game result already decided the gamble
+
+// 7) Clues after a game → keep or gamble → My Secret Santee. The clue screen never shows the name or the wishlist.
+let hintSeq=0, gambleArmed=false;
+const onHintScreen=seq=>seq===hintSeq && document.body.dataset.screen==='hint';
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function startHints(won){
+  state='idle';
+  if(profile && profile.guest){ reveal(); return; }                // guests: the fun gift box
+  const seq=++hintSeq; gambleArmed=false;
+  ['#clue1Box','#clue2Box','#hintMore','#hintCount','#hintChoice'].forEach(s=>$(s).hidden=true);
+  $('#hintGamble').hidden=false; $('#hintGamble').textContent='🎲 Gamble for another';
+  $('#hintKeep').textContent='🎁 Keep this Santee';
+  $('#hintSub').textContent='Asking the elves… 🔎'; $('#hintErr').textContent='';
+  show('hint');
+  const r=await api('ss_hint',{ p_token:token(), p_won:!!won });
+  if(seq!==hintSeq) return;
+  if(!r.ok){
+    if(r.error==='already_revealed'){ if(profile){ profile.revealed=true; profile.drawn=true; } return goMine(); }
+    if(r.error==='bad_token'){ await signOut(); return showGate(MSG.bad_token); }
+    show('reveal'); return renderResult(r);                        // names not drawn yet, or no connection
+  }
+  if(profile){ profile.drawn=true; profile.hinted=true; }
+  $('#clue1').textContent=r.clue1||'Santa forgot this clue 🤫';
+  $('#clue2').textContent=r.clue2||'Santa forgot this one too 🤫';
+  $('#clue1Box').hidden=false; sfx.point();
+  if(r.can_gamble){
+    $('#hintSub').textContent = r.swap_possible
+      ? 'You won! 🎉 Study the clues, then keep this Santee, or gamble for a mystery new one.'
+      : 'You won! 🎉 But everyone else has already seen their clues, so there is no one left to swap with.';
+    $('#hintMore').hidden=false; $('#hintChoice').hidden=false;
+    $('#hintGamble').hidden=!r.swap_possible;
+    if(!r.swap_possible) $('#hintKeep').textContent='🎁 Reveal my Santee';
+  } else {
+    $('#hintSub').textContent='Santa is reading out your clues… 🎅';
+    countdown(seq);
+  }
+}
+async function countdown(seq){
+  const c=$('#hintCount');
+  for(let s=10;s>0;s--){
+    if(!onHintScreen(seq)) return;                                 // player left the screen: stop
+    if(s===5 && $('#clue2Box').hidden){ $('#clue2Box').hidden=false; sfx.point(); }
+    c.hidden=false; c.textContent='🎁 Revealing in '+s+'…';
+    await pause(1000);
+  }
+  if(!onHintScreen(seq)) return;
+  c.hidden=true; await keepSantee(seq);
+}
+$('#hintMore').onclick=()=>{ sfx.point(); $('#clue2Box').hidden=false; $('#hintMore').hidden=true; };
+async function keepSantee(seq){
+  const r=await api('ss_reveal',{ p_token:token() });
+  if(seq!==hintSeq) return;
+  if(r.ok){ if(profile){ profile.revealed=true; profile.hinted=false; } sfx.open(); confetti(); return goMine(); }
+  if(r.error==='bad_token'){ await signOut(); return showGate(MSG.bad_token); }
+  say($('#hintErr'),r.error);
+}
+$('#hintKeep').onclick=()=>busy($('#hintKeep'), async ()=>{ sfx.click(); await keepSantee(hintSeq); });
+$('#hintGamble').onclick=()=>busy($('#hintGamble'), async ()=>{
+  if(!gambleArmed){ gambleArmed=true; sfx.click(); $('#hintGamble').textContent='🎲 Sure? This Santee is gone for good – tap again'; return; }
+  const seq=hintSeq;
+  const r=await api('ss_gamble',{ p_token:token() });
+  if(seq!==hintSeq) return;
+  if(r.ok){ if(profile){ profile.revealed=true; profile.hinted=false; } sfx.win(); confetti(); return goMine(); }
+  if(r.error==='no_partner'){ $('#hintGamble').hidden=true; $('#hintKeep').textContent='🎁 Reveal my Santee';
+    $('#hintErr').textContent='Too late – everyone else has seen their clues, so there is no one left to swap with.'; return; }
+  if(r.error==='already_revealed'){ if(profile) profile.revealed=true; return goMine(); }
+  if(r.error==='bad_token'){ await signOut(); return showGate(MSG.bad_token); }
+  say($('#hintErr'),r.error, r.error==='no_gamble' ? 'No gamble this time – only a win earns one.' : '');
+});
 
 // 6) My Secret Santee – the keepsake page. Same database call as the gift reveal; it only ever returns the caller's own santee.
 let mineSeq=0;
@@ -1822,6 +1923,7 @@ async function loadMine(){
   err.className='err';
   if(r.ok){
     err.textContent=''; tk.hidden=false;
+    $('#mineKick').textContent = r.gambled ? '🎲 Your gamble landed you…' : '🎅 You are the Secret Santa of';
     const who=$('#mineWho'); who.textContent='';
     String(r.santee).split('').forEach((ch,i)=>{ const s=document.createElement('span'); s.style.animationDelay=(.25+i*.06)+'s'; s.textContent = ch===' ' ? ' ' : ch; who.appendChild(s); });
     const w=(r.wishes||[]).map(String), top=$('#mineWish'), more=$('#mineMore');
@@ -1884,6 +1986,7 @@ function goBack(){
     case 'wish':  goJoin(); break;
     case 'brief': (profile && !profile.guest) ? goWish() : goJoin(); break;
     case 'mine':  goBrief(); break;
+    case 'hint':  goBrief(); break;
     case 'menu':  profile ? goBrief() : show('splash'); break;
     case 'stage': case 'reveal': show('menu'); break;
     default: show('splash');
@@ -1896,6 +1999,7 @@ try{ history.replaceState({s:'splash'},''); }catch(e){}
 addEventListener('popstate', e=>{
   let id=(e.state && e.state.s) || 'splash';
   if(id==='stage'||id==='reveal') id='menu';
+  if(id==='hint') id='brief';
   if(!profile && (id==='wish'||id==='brief'||id==='menu'||id==='mine')) id='splash';
   if(id==='mine' && !(profile && !profile.guest && profile.revealed)) id='brief';
   if(profile && profile.guest && id==='wish') id='join';

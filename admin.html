@@ -38,6 +38,7 @@
   ol.wl{margin:8px 0 2px 22px;padding:0}
   ol.wl li{margin:3px 0}
   .none{opacity:.6;font-size:.9rem;margin-top:6px}
+  .clueTxt{font-size:.86rem;opacity:.85;margin-top:6px;line-height:1.35}
   .pairs td,.pairs th{padding:7px 8px;text-align:left}
   .pairs{width:100%;border-collapse:collapse}.pairs tr{border-top:1px solid rgba(255,255,255,.12)}
   .hide{display:none!important}
@@ -131,7 +132,7 @@ const ERR={ network:"Can't reach the database. Check your internet.", server:'So
   already_drawn:'The names are already drawn.', need_two:'You need at least 2 players to draw.',
   draw_exists:'The names are already drawn, so the list is locked. Undo the draw first.',
   name_taken:'That name is already used.', bad_name:'Names can be up to 20 characters.', unknown_name:'No such player.',
-  too_short:'That password is too short.', unknown_action:'Unknown action.' };
+  too_short:'That password is too short.', too_long:'That clue is too long (200 characters max).', unknown_action:'Unknown action.' };
 const msgFor=r=>r.error==='bad_password' ? ('Wrong admin password. '+(r.left!=null ? r.left+' tries left.' : ''))
   : r.error==='locked' ? 'Too many wrong tries 🔒 Wait '+r.minutes+' minute(s).' : (ERR[r.error]||ERR.server);
 function note(text,good){ const e=$('#topMsg'); e.textContent=text; e.className='err'+(good?' ok':''); }
@@ -179,7 +180,7 @@ function render(r){
     });
   } else {
     mk(pairsShown?'🙈 Hide pairings':'👁 Show who draws who','',()=>togglePairs());
-    mk('🔁 Draw again','red',()=>{ if(confirm('Draw again? Everyone gets a NEW person, and anyone who already unwrapped will see a different name. Only do this if nobody has played yet.')) act('draw',{force:true},'Redrawn.'); });
+    mk('🔁 Draw again','red',()=>{ if(confirm('Draw again? Everyone gets a NEW person, all clues and gambles start over, and anyone who already unwrapped will see a different name. Only do this if nobody has played yet.')) act('draw',{force:true},'Redrawn.'); });
     mk('↩ Undo the draw','',()=>{ if(confirm('Undo the draw? All pairings are deleted.')) act('undraw',{},'Draw undone.'); });
   }
   $('#drawNote').textContent = drawn
@@ -194,14 +195,21 @@ function render(r){
     h.appendChild(el('span','mname',x.name));
     h.appendChild(el('span','tag '+(x.joined?'y':'n'),x.joined?'✓ joined':'not joined'));
     h.appendChild(el('span','tag '+(x.wishes.length>=3?'y':(x.joined?'w':'n')), x.wishes.length+' wish'+(x.wishes.length===1?'':'es')));
-    if(drawn) h.appendChild(el('span','tag '+(x.revealed?'y':'n'), x.revealed?'🎁 unwrapped':'not unwrapped yet'));
+    if(drawn) h.appendChild(el('span','tag '+(x.revealed?'y':(x.hinted?'w':'n')), x.revealed?'🎁 unwrapped':(x.hinted?'🔎 saw clues':'not played yet')));
+    if(x.gambled) h.appendChild(el('span','tag w','🎲 gambled'));
     if(x.locked) h.appendChild(el('span','tag w','🔒 locked'));
     if(x.joined){ const bt=el('button','sm','Reset PIN'); bt.type='button'; bt.onclick=()=>{ if(confirm('Reset '+x.name+"'s PIN? They are signed out everywhere and set a new PIN next time. Their santee stays the same.")) act('reset_player',{name:x.name},x.name+' can set a new PIN.'); }; h.appendChild(bt); }
+    const ec=el('button','sm','Edit clue'); ec.type='button';
+    ec.onclick=()=>{ const c1=prompt('Hint #1 for '+x.name+' (the character):', x.clue1||''); if(c1===null) return;
+      const c2=prompt('Hint #2 for '+x.name+':', x.clue2||''); if(c2===null) return;
+      act('set_clue',{name:x.name,clue1:c1,clue2:c2},'Clue saved for '+x.name+'.'); };
+    h.appendChild(ec);
     const rm=el('button','sm','Remove'); rm.type='button'; rm.disabled=drawn; rm.title=drawn?'Undo the draw first':'';
     rm.onclick=()=>{ if(confirm('Remove '+x.name+' from the list?')) act('remove_member',{name:x.name},x.name+' removed.'); }; h.appendChild(rm);
     d.appendChild(h);
     if(x.wishes.length){ const ol=el('ol','wl'); x.wishes.forEach(w=>ol.appendChild(el('li',null,w))); d.appendChild(ol); }
     else d.appendChild(el('div','none', x.joined?'No wishlist yet.':'Has not joined yet.'));
+    d.appendChild(el('div','clueTxt', (x.clue1||x.clue2) ? '🕵️ '+(x.clue1||'—')+' · '+(x.clue2||'—') : '🕵️ No clue yet – tap Edit clue'));
     box.appendChild(d);
   });
   if(!m.length) box.appendChild(el('div','none','No players yet – add some below.'));
@@ -219,7 +227,7 @@ async function loadPairs(){
   const r=await rpc('pairings');
   if(!r.ok){ note(msgFor(r)); return; }
   const t=$('#pairsBody'); t.textContent='';
-  r.pairs.forEach(p=>{ const tr=document.createElement('tr'); tr.appendChild(el('td',null,p.giver)); tr.appendChild(el('td',null,'→ '+p.receiver)); tr.appendChild(el('td',null,p.revealed?'🎁':'')); t.appendChild(tr); });
+  r.pairs.forEach(p=>{ const tr=document.createElement('tr'); tr.appendChild(el('td',null,p.giver)); tr.appendChild(el('td',null,'→ '+p.receiver)); tr.appendChild(el('td',null,(p.gambled?'🎲 ':'')+(p.revealed?'🎁':''))); t.appendChild(tr); });
   $('#pairsBox').classList.remove('hide');
 }
 function togglePairs(){

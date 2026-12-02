@@ -1,6 +1,9 @@
 -- =====================================================================================
 --  Secret Santa – database for Supabase
 --
+--  v2 adds clues, hints and the gamble. Running this whole file again upgrades an existing database
+--  and keeps all players, PINs and wishlists.
+--
 --  Safe to run more than once (it only creates what is missing and replaces functions).
 --  All data lives in a private schema called "santa", which the public web API cannot see.
 --  The web pages can only call the public.ss_* functions at the bottom of this file, and
@@ -52,6 +55,13 @@ create table if not exists santa.assignments (                    -- who buys fo
   check (giver_id <> receiver_id)
 );
 
+-- v2: a clue pair per player, and hint/gamble progress per giver
+alter table santa.players     add column if not exists clue1 text,
+                              add column if not exists clue2 text;
+alter table santa.assignments add column if not exists hints_at   timestamptz,           -- first time the giver saw hints
+                              add column if not exists can_gamble boolean not null default false,
+                              add column if not exists gambled_at timestamptz;
+
 alter table santa.settings    enable row level security;
 alter table santa.players     enable row level security;
 alter table santa.sessions    enable row level security;
@@ -102,6 +112,7 @@ create or replace function santa.admin_draw(p_force boolean) returns jsonb
 language plpgsql set search_path = '' as $$
 declare v_ids uuid[]; n int;
 begin
+  perform pg_advisory_xact_lock(7355608);
   if exists (select 1 from santa.assignments) and not p_force then return santa.err('already_drawn'); end if;
   select array_agg(id order by random()) into v_ids from santa.players where not is_guest;
   n := coalesce(array_length(v_ids, 1), 0);
@@ -126,6 +137,9 @@ language sql stable set search_path = '' as $$
                'locked', coalesce(p.pin_locked_until > now(), false),
                'wishes', to_jsonb(p.wishes),
                'wishes_at', p.wishes_updated_at,
+               'clue1', p.clue1, 'clue2', p.clue2,
+               'gambled', a.gambled_at is not null,
+               'hinted', a.hints_at is not null,
                'revealed', a.revealed_at is not null)
              order by p.sort, p.name)
       from santa.players p left join santa.assignments a on a.giver_id = p.id
@@ -134,6 +148,42 @@ language sql stable set search_path = '' as $$
       select jsonb_agg(jsonb_build_object('name', p.name, 'joined_at', p.joined_at) order by p.joined_at)
       from santa.players p where p.is_guest), '[]'::jsonb))
 $$;
+
+-- Gamble: find someone to swap Santees with. They must not have seen hints or unwrapped yet, and after the swap
+-- neither of you may end up with yourself. Swaps that would make two people each other's Santa are tried last.
+create or replace function santa.pick_partner(p_giver uuid) returns uuid
+language sql set search_path = '' as $$
+  select b.giver_id
+  from santa.assignments a
+  join santa.assignments b on b.giver_id <> a.giver_id
+  where a.giver_id = p_giver
+    and b.hints_at is null and b.revealed_at is null
+    and b.receiver_id <> a.giver_id
+    and a.receiver_id <> b.giver_id
+  order by (exists (select 1 from santa.assignments c
+                    where (c.giver_id = b.receiver_id and c.receiver_id = a.giver_id)
+                       or (c.giver_id = a.receiver_id and c.receiver_id = b.giver_id))),
+           random()
+  limit 1
+$$;
+
+-- One-time clue loader. Only runs from the Supabase SQL editor; the web cannot call it.
+create or replace function santa.set_clues(p_clues jsonb) returns text
+language plpgsql set search_path = '' as $$
+declare e jsonb; n int := 0; v_total int := 0; v_miss text[] := '{}'; v_c1 text; v_c2 text;
+begin
+  if jsonb_typeof(p_clues) is distinct from 'array' then raise exception 'Clues must be a list.'; end if;
+  for e in select * from jsonb_array_elements(p_clues) loop
+    v_total := v_total + 1;
+    v_c1 := santa.clean_name(e ->> 'clue1'); v_c2 := santa.clean_name(e ->> 'clue2');
+    if length(coalesce(v_c1, '')) > 200 or length(coalesce(v_c2, '')) > 200 then raise exception 'A clue is longer than 200 characters.'; end if;
+    update santa.players set clue1 = v_c1, clue2 = v_c2
+     where lower(name) = lower(santa.clean_name(e ->> 'name')) and not is_guest;
+    if found then n := n + 1; else v_miss := v_miss || coalesce(e ->> 'name', '?'); end if;
+  end loop;
+  return format('Clues saved for %s of %s people.', n, v_total)
+      || case when array_length(v_miss, 1) > 0 then ' Names not found: ' || array_to_string(v_miss, ', ') || '.' else '' end;
+end $$;
 
 -- One-time setup. Only runs from the Supabase SQL editor; the web cannot call it.
 create or replace function santa.setup(p_group_pw text, p_admin_pw text, p_names text[]) returns text
@@ -232,6 +282,7 @@ begin
     'ok', true, 'name', p.name, 'guest', p.is_guest, 'wishes', to_jsonb(p.wishes),
     'drawn', (select drawn_at is not null from santa.settings where id = 1),
     'revealed', exists (select 1 from santa.assignments a where a.giver_id = v_id and a.revealed_at is not null),
+    'hinted',   exists (select 1 from santa.assignments a where a.giver_id = v_id and a.hints_at is not null and a.revealed_at is null),
     'members', coalesce((select jsonb_agg(m.name order by m.sort, m.name) from santa.players m where not m.is_guest), '[]'::jsonb));
 end $$;
 
@@ -253,18 +304,67 @@ begin
   return jsonb_build_object('ok', true, 'wishes', to_jsonb(v_clean));
 end $$;
 
--- After winning a game: who do I buy for, and what do they want?
-create or replace function public.ss_reveal(p_token text) returns jsonb
+-- Step 1 after a game: clues about my Santee (never the name). A win (p_won) earns one gamble; 3 fails do not.
+-- The server cannot see the game, so p_won is the phone's word. The worst a cheat gains is one gamble.
+create or replace function public.ss_hint(p_token text, p_won boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_id uuid := santa.player_from_token(p_token); v_recv uuid; r santa.players%rowtype;
+declare v_id uuid := santa.player_from_token(p_token); a santa.assignments%rowtype; r santa.players%rowtype;
 begin
   if v_id is null then return santa.err('bad_token'); end if;
   if (select is_guest from santa.players where id = v_id) then return santa.err('guest'); end if;
-  select receiver_id into v_recv from santa.assignments where giver_id = v_id;
-  if v_recv is null then return santa.err('not_drawn'); end if;
+  perform pg_advisory_xact_lock(7355608);
+  select * into a from santa.assignments where giver_id = v_id;
+  if not found then return santa.err('not_drawn'); end if;
+  if a.revealed_at is not null then return santa.err('already_revealed'); end if;
+  -- the FIRST game result after the draw decides the gamble, so closing the page during the countdown and replaying does not earn one
+  update santa.assignments
+     set can_gamble = case when hints_at is null then coalesce(p_won, false) else can_gamble end,
+         hints_at   = coalesce(hints_at, now())
+   where giver_id = v_id returning * into a;
+  select * into r from santa.players where id = a.receiver_id;
+  return jsonb_build_object('ok', true, 'clue1', r.clue1, 'clue2', r.clue2,
+    'can_gamble', a.can_gamble and a.gambled_at is null,
+    'swap_possible', santa.pick_partner(v_id) is not null);
+end $$;
+
+-- Step 2 (optional): gamble. Swaps my Santee with a random person who has not seen hints yet, and unwraps it. Final.
+create or replace function public.ss_gamble(p_token text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := santa.player_from_token(p_token); a santa.assignments%rowtype; b santa.assignments%rowtype;
+        v_b uuid; r santa.players%rowtype;
+begin
+  if v_id is null then return santa.err('bad_token'); end if;
+  if (select is_guest from santa.players where id = v_id) then return santa.err('guest'); end if;
+  perform pg_advisory_xact_lock(7355608);
+  select * into a from santa.assignments where giver_id = v_id;
+  if not found then return santa.err('not_drawn'); end if;
+  if a.revealed_at is not null then return santa.err('already_revealed'); end if;
+  if a.hints_at is null or not a.can_gamble or a.gambled_at is not null then return santa.err('no_gamble'); end if;
+  v_b := santa.pick_partner(v_id);
+  if v_b is null then return santa.err('no_partner'); end if;
+  select * into b from santa.assignments where giver_id = v_b;
+  -- delete and re-insert, so the "one giver per receiver" rule is never broken half-way through the swap
+  delete from santa.assignments where giver_id in (v_id, v_b);
+  insert into santa.assignments (giver_id, receiver_id, revealed_at, hints_at, can_gamble, gambled_at)
+  values (v_id, b.receiver_id, now(), a.hints_at, a.can_gamble, now());
+  insert into santa.assignments (giver_id, receiver_id) values (v_b, a.receiver_id);
+  select * into r from santa.players where id = b.receiver_id;
+  return jsonb_build_object('ok', true, 'santee', r.name, 'wishes', to_jsonb(r.wishes), 'gambled', true);
+end $$;
+
+-- Step 3: unwrap. Who do I buy for, and what do they want? Also used by the "My Secret Santee" page.
+create or replace function public.ss_reveal(p_token text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := santa.player_from_token(p_token); a santa.assignments%rowtype; r santa.players%rowtype;
+begin
+  if v_id is null then return santa.err('bad_token'); end if;
+  if (select is_guest from santa.players where id = v_id) then return santa.err('guest'); end if;
+  perform pg_advisory_xact_lock(7355608);
+  select * into a from santa.assignments where giver_id = v_id;
+  if not found then return santa.err('not_drawn'); end if;
   update santa.assignments set revealed_at = coalesce(revealed_at, now()) where giver_id = v_id;
-  select * into r from santa.players where id = v_recv;
-  return jsonb_build_object('ok', true, 'santee', r.name, 'wishes', to_jsonb(r.wishes));
+  select * into r from santa.players where id = a.receiver_id;
+  return jsonb_build_object('ok', true, 'santee', r.name, 'wishes', to_jsonb(r.wishes), 'gambled', a.gambled_at is not null);
 end $$;
 
 -- Sign out this phone
@@ -305,7 +405,8 @@ begin
 
     when 'pairings' then
       return jsonb_build_object('ok', true, 'pairs', coalesce((
-        select jsonb_agg(jsonb_build_object('giver', g.name, 'receiver', r.name, 'revealed', a.revealed_at is not null)
+        select jsonb_agg(jsonb_build_object('giver', g.name, 'receiver', r.name, 'revealed', a.revealed_at is not null,
+                                            'gambled', a.gambled_at is not null)
                          order by g.sort, g.name)
         from santa.assignments a
         join santa.players g on g.id = a.giver_id
@@ -315,6 +416,7 @@ begin
       return santa.admin_draw(coalesce((p_arg ->> 'force')::boolean, false));
 
     when 'undraw' then
+      perform pg_advisory_xact_lock(7355608);
       delete from santa.assignments;
       update santa.settings set drawn_at = null where id = 1;
       return jsonb_build_object('ok', true);
@@ -348,6 +450,14 @@ begin
       if n = 0 then return santa.err('unknown_name'); end if;
       return jsonb_build_object('ok', true);
 
+    when 'set_clue' then
+      if length(coalesce(p_arg ->> 'clue1', '')) > 200 or length(coalesce(p_arg ->> 'clue2', '')) > 200 then return santa.err('too_long'); end if;
+      update santa.players set clue1 = santa.clean_name(p_arg ->> 'clue1'), clue2 = santa.clean_name(p_arg ->> 'clue2')
+       where lower(name) = lower(v_name) and not is_guest;
+      get diagnostics n = row_count;
+      if n = 0 then return santa.err('unknown_name'); end if;
+      return jsonb_build_object('ok', true);
+
     when 'set_group_password' then
       if length(v_pw) < 4 then return santa.err('too_short'); end if;
       update santa.settings set group_pw_hash = extensions.crypt(lower(v_pw), extensions.gen_salt('bf', 8)) where id = 1;
@@ -375,6 +485,8 @@ revoke execute on function public.ss_save_wishes(text, jsonb)     from public;
 revoke execute on function public.ss_reveal(text)                 from public;
 revoke execute on function public.ss_logout(text)                 from public;
 revoke execute on function public.ss_admin(text, text, jsonb)     from public;
+revoke execute on function public.ss_hint(text, boolean)                from public;
+revoke execute on function public.ss_gamble(text)                        from public;
 
 grant execute on function public.ss_names(text)                   to anon, authenticated;
 grant execute on function public.ss_claim(text, text, text)       to anon, authenticated;
@@ -384,3 +496,5 @@ grant execute on function public.ss_save_wishes(text, jsonb)      to anon, authe
 grant execute on function public.ss_reveal(text)                  to anon, authenticated;
 grant execute on function public.ss_logout(text)                  to anon, authenticated;
 grant execute on function public.ss_admin(text, text, jsonb)      to anon, authenticated;
+grant execute on function public.ss_hint(text, boolean)                 to anon, authenticated;
+grant execute on function public.ss_gamble(text)                         to anon, authenticated;
