@@ -185,6 +185,7 @@
   .todo li.done small{opacity:.5}
   .todo li.done .ic{color:#2e7d32;font-weight:700}
   .todo li.todoItem .ic{opacity:.45}
+  .todo li.later{margin:2px -8px;padding:6px 8px;border-radius:10px;background:rgba(255,213,74,.35);box-shadow:inset 0 0 0 2px rgba(230,160,0,.45)}
   .todo li.now,.todo li.wait{margin:2px -8px;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.62)}
   .todo li.now{box-shadow:inset 0 0 0 2px rgba(229,57,53,.55)}
   .todo li.wait{box-shadow:inset 0 0 0 2px rgba(25,118,210,.45)}
@@ -612,6 +613,7 @@
     <button type="button" class="btn ghost" id="addWish">＋ Add another idea</button>
     <div class="err" id="wishErr" role="alert"></div>
     <button class="btn" type="submit" id="wishSave">Save &amp; continue →</button>
+    <button class="btn ghost" type="button" id="wishSkip">⏭ Skip for now – I'll add it later</button>
     <button class="btn ghost" type="button" id="wishBack">← Change my name</button>
   </form>
 </div>
@@ -2217,7 +2219,7 @@ async function loadMe(){
   if(r.error==='bad_token'){ store.del('ss_token'); profile=null; return 'none'; }
   return r.error||'server';
 }
-function afterSignIn(){ (profile.guest || profile.wishes.length>=3) ? goBrief() : goWish(); }
+function afterSignIn(firstVisit){ (profile.guest || profile.wishes.length>=3 || !firstVisit) ? goBrief() : goWish(); }
 function showGate(msg){ $('#pwErr').textContent = msg || ''; show('gate'); setTimeout(()=>$('#pw').focus(),60); }
 async function signOut(){
   const t=token(); store.del('ss_token'); store.del('ss_pass'); profile=null; passSeq++;
@@ -2308,7 +2310,7 @@ $('#joinGo').onclick=()=>busy($('#joinGo'), async ()=>{
   store.set('ss_token', r.token);
   const s=await loadMe();
   if(s!=='ok'){ say(err,s); return; }
-  sfx.click(); afterSignIn();
+  sfx.click(); afterSignIn(!!r.first_time);                         // first time with this PIN → offer the wishlist once
 });
 
 // 3) wishlist: top 3 required, up to 5
@@ -2331,13 +2333,15 @@ function goWish(){
   $('#wishTitle').textContent = wishEditing ? 'Edit your wishlist' : 'Your wishlist';
   $('#wishSub').textContent = wishEditing
     ? 'Changed your mind? Update your ideas any time – even after the draw. Your Santa always sees your latest list.'
-    : 'Give your Santa your top 3 ideas. Want more? Add up to 5.';
+    : 'Give your Santa your top 3 ideas (up to 5). No rush – you can skip this and add it any time, even after the draw.';
+  $('#wishSkip').hidden = wishEditing;
   $('#wishSave').textContent = wishEditing ? 'Save changes ✓' : 'Save & continue →';
   $('#wishBack').textContent = wishEditing ? '← Back without saving' : '← Change my name';
   $('#wishErr').textContent=''; show('wish');
 }
 $('#addWish').onclick=()=>{ sfx.click(); addWishRow(); const ins=$('#wishRows').querySelectorAll('input'); ins[ins.length-1].focus(); };
 $('#wishBack').onclick=()=>{ sfx.click(); wishEditing ? goBrief() : goJoin(); };
+$('#wishSkip').onclick=()=>{ sfx.click(); goBrief(); };
 $('#wishForm').addEventListener('submit', e=>{
   e.preventDefault();
   busy($('#wishForm button[type=submit]'), async ()=>{
@@ -2358,10 +2362,12 @@ function goBrief(){
   const g=profile.guest, n=profile.wishes.length;
   $('#briefTitle').textContent = g ? 'Welcome, '+profile.name+'!' : "You're in, "+profile.name+'!';
   $('#briefSaved').textContent = g ? "🎈 Joining just for the fun – no santee for you"
+    : n<3 ? '📝 No wishlist yet – add it any time, even after the draw'
     : wishJustSaved ? '✅ Wishlist updated ('+n+' idea'+(n===1?'':'s')+') – your Santa sees the latest'
     : '✅ Wishlist saved ('+n+' idea'+(n===1?'':'s')+')';
   wishJustSaved=false;
   $('#briefEdit').hidden = g;
+  $('#briefEdit').textContent = n<3 ? '📝 Add my wishlist' : '✏️ Edit my wishlist';
   $('#briefPass').hidden = !profile.has_pass;
   $('#briefParty').hidden = !hasParty();
   if(!profile.has_pass) store.del('ss_pass');                       // organiser removed the pass: drop the phone copy too
@@ -2402,8 +2408,8 @@ function renderTodo(){
     const wished=(p.wishes||[]).length>=3, drawn=!!p.drawn, played=!!(p.hinted||p.revealed), chose=!!p.revealed;
     steps=[
       { id:'in', title:'Sign in with your name & PIN', sub:'Done! This phone remembers you.', done:true },
-      { id:'wish', title:'Write your wishlist (3 to 5 ideas)', done:wished,
-        sub: wished ? '✏️ Edit my wishlist any time – even after the draw.' : 'Tap ✏️ Edit my wishlist and add your top 3.' },
+      { id:'wish', title:'Write your wishlist (3 to 5 ideas)', done:wished, optional:!wished,
+        sub: wished ? '✏️ Edit my wishlist any time – even after the draw.' : 'Optional for now – tap 📝 Add my wishlist whenever you\'re ready, even after the draw. Your Santa will thank you! 🎁' },
       { id:'draw', title:"Wait for Santa's draw", done:drawn, wait:!drawn,
         sub: drawn ? 'The names are in the hat! 🎩' : 'Santa draws the names once everyone has joined. Warm up on the games while you wait!' },
       { id:'play', title:'Win a game to unlock 2 clues', done:played,
@@ -2413,11 +2419,11 @@ function renderTodo(){
       { id:'shop', title:'Buy their gift 🎁',
         sub: chose ? 'Name & wishlist: tap 🎁 My Secret Santee.' : 'Their name & wishlist will live in 🎁 My Secret Santee.' },
       partyStep ];
-    todoSay = !wished ? 'Ho ho ho! Start with your wishlist ✏️'
-            : !drawn  ? "I'll draw the names once everyone's in! 🎅"
+    todoSay = !drawn  ? "I'll draw the names once everyone's in! 🎅"
             : !played ? 'The names are drawn – go win a game! 🎮'
             : !chose  ? 'Your clues are waiting – make your choice! 🔎'
             : 'Happy shopping! 🛍️ See you at the party!';
+    if(!wished) todoSay += ' (Psst – add your wishlist too! 📝)';
   }
   // the first unfinished step is "now" (or "waiting" for the draw); everything after it is still to do
   let found=false; $('#todoPeekTxt').textContent='All done – see you at the party! 🎉';
@@ -2425,6 +2431,7 @@ function renderTodo(){
   steps.forEach(s=>{
     let cls, ic;
     if(s.done){ cls='done'; ic='✔'; }
+    else if(s.optional){ cls='later'; ic='📝'; }                                   // a reminder, never the blocking step
     else if(!found){ found=true; cls = s.wait ? 'wait' : 'now'; ic = s.wait ? '⏳' : '👉'; $('#todoPeekTxt').textContent=(s.wait?'⏳ ':'')+s.title; }
     else { cls='todoItem'; ic='○'; }
     const li=document.createElement('li'); li.className=cls; li.dataset.step=s.id;
@@ -2625,7 +2632,7 @@ $('#enter').onclick = () => busy($('#enter'), async ()=>{
   startMusic(); setMuted(muted); sfx.click();
   if(PREVIEW && PV.loaded){ pvFresh(); return goJoin(); }      // preview: every visit starts fresh
   const s=await loadMe();
-  if(s==='ok') return afterSignIn();
+  if(s==='ok') return afterSignIn(false);
   showGate(s==='none' ? '' : (MSG[s]||MSG.server));
 });
 
