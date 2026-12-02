@@ -24,8 +24,8 @@
   #snow{position:fixed;inset:0;z-index:0;pointer-events:none}
   /* night village scene – only on splash (page 1) and menu (page 2) */
   #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]) #scene,
-  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]) .sky{display:none}
+  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]) #scene,
+  body:not([data-screen="splash"]):not([data-screen="menu"]):not([data-screen="gate"]):not([data-screen="join"]):not([data-screen="wish"]):not([data-screen="brief"]):not([data-screen="mine"]) .sky{display:none}
   .titleRow{display:flex;align-items:center;justify-content:center;gap:10px}
   .titleRow .em{font-size:clamp(2rem,9vw,2.6rem);line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
 
@@ -136,6 +136,10 @@
   .nm .tick{color:#9cffb7;font-weight:700}
   .btn:disabled,.nm:disabled{opacity:.6;cursor:wait}
   .btn.busy{animation:none}
+  #mine .ticket{margin:10px auto 0}
+  #mineWho{white-space:normal;word-break:break-word}
+  #mineMoreHead{margin-top:12px}
+  .mineNote{font-size:.8rem;opacity:.75;margin:10px 0 0}
   .saved{display:inline-block;background:rgba(67,160,71,.25);border:1px solid rgba(105,240,174,.6);border-radius:999px;padding:4px 14px;font-size:.9rem}
 
   /* ---------- buttons ---------- */
@@ -344,6 +348,27 @@
   </form>
 </div>
 
+<!-- MY SECRET SANTEE (keepsake page, only after the player has unwrapped) -->
+<div id="mine" class="screen form">
+  <div class="panel">
+    <div class="pEmoji">🎁</div>
+    <h2>My Secret Santee</h2>
+    <div class="ticket" id="mineTicket" hidden>
+      <div class="kicker">🎅 You are the Secret Santa of</div>
+      <div class="who" id="mineWho"></div>
+      <h3>🎄 Their wishlist</h3>
+      <ul id="mineWish"></ul>
+      <h3 id="mineMoreHead" hidden>✨ Bonus ideas</h3>
+      <ul id="mineMore"></ul>
+      <div class="shh">🤫 Shhh… keep it a secret!</div>
+    </div>
+    <div class="err" id="mineErr" role="alert"></div>
+    <p class="mineNote">Their list can change – tap Refresh to see the latest.</p>
+    <button class="btn alt" type="button" id="mineRefresh">↻ Refresh</button>
+    <button class="btn ghost" type="button" id="mineBack">← Back</button>
+  </div>
+</div>
+
 <!-- BRIEFING -->
 <div id="brief" class="screen form">
   <div class="panel">
@@ -351,6 +376,7 @@
     <h2 id="briefTitle"></h2>
     <div class="saved" id="briefSaved"></div>
     <p id="briefMsg"></p>
+    <button class="btn alt big" type="button" id="briefMine" hidden>🎁 My Secret Santee</button>
     <button class="btn big" type="button" id="briefGo">🎮 Let's play!</button>
     <button class="btn ghost" type="button" id="switchUser">🔄 Not you? Switch player</button>
   </div>
@@ -1549,7 +1575,7 @@ function show(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active', s.id===id));
   document.body.dataset.screen = id;
   if(!popping){ try{ if(!(history.state && history.state.s===id)) history.pushState({s:id},''); }catch(e){} }
-  sceneOn = ['splash','menu','gate','join','wish','brief'].includes(id);
+  sceneOn = ['splash','menu','gate','join','wish','brief','mine'].includes(id);
 }
 function overlay(icon,title,txt,btn,onBtn,showSecond=true){
   $('#ovIcon').innerHTML=icon; $('#ovTitle').textContent=title; $('#ovText').textContent=txt;
@@ -1774,11 +1800,44 @@ function goBrief(){
   $('#briefMsg').textContent = g
     ? 'The games are open to everyone. Play for glory – there is no gift to buy!'
     : !profile.drawn ? "Santa hasn't drawn the names yet ⏳ Warm up on the games now, and come back after the draw to unwrap your Secret Santee!"
-    : profile.revealed ? "You've already unwrapped your Secret Santee 🎁 Win any game again to see who it is."
+    : profile.revealed ? "You've unwrapped your Secret Santee 🎁 Check who it is, and what they'd love, any time."
     : 'Your Secret Santee will be given based on your performance in the next section. Pick a game and play well! 🎮';
+  $('#briefMine').hidden = !(!g && profile.drawn && profile.revealed);
   show('brief');
 }
 $('#briefGo').onclick=()=>{ sfx.click(); show('menu'); };
+$('#briefMine').onclick=()=>{ sfx.click(); goMine(); };
+
+// 6) My Secret Santee – the keepsake page. Same database call as the gift reveal; it only ever returns the caller's own santee.
+let mineSeq=0;
+function goMine(){
+  if(!profile || profile.guest || !profile.revealed){ profile ? goBrief() : show('splash'); return; }
+  show('mine'); return loadMine();
+}
+async function loadMine(){
+  const seq=++mineSeq, err=$('#mineErr'), tk=$('#mineTicket');
+  err.className='err ok'; err.textContent='Fetching your Santee… 🎁';
+  const r=await api('ss_reveal',{ p_token:token() });
+  if(seq!==mineSeq) return;                                     // a newer request replaced this one
+  err.className='err';
+  if(r.ok){
+    err.textContent=''; tk.hidden=false;
+    const who=$('#mineWho'); who.textContent='';
+    String(r.santee).split('').forEach((ch,i)=>{ const s=document.createElement('span'); s.style.animationDelay=(.25+i*.06)+'s'; s.textContent = ch===' ' ? ' ' : ch; who.appendChild(s); });
+    const w=(r.wishes||[]).map(String), top=$('#mineWish'), more=$('#mineMore');
+    top.textContent=''; more.textContent='';
+    w.slice(0,3).forEach(x=>{ const li=document.createElement('li'); li.textContent=x; top.appendChild(li); });
+    if(!w.length){ const li=document.createElement('li'); li.textContent='No wishlist yet – check back soon!'; top.appendChild(li); }
+    w.slice(3).forEach(x=>{ const li=document.createElement('li'); li.textContent=x; more.appendChild(li); });
+    $('#mineMoreHead').hidden = w.length<=3;
+    return;
+  }
+  tk.hidden=true;
+  if(r.error==='bad_token'){ await signOut(); showGate(MSG.bad_token); return; }
+  say(err,r.error, r.error==='not_drawn' ? "Santa hasn't drawn the names yet ⏳" : '');
+}
+$('#mineRefresh').onclick=()=>busy($('#mineRefresh'), async ()=>{ sfx.click(); await loadMine(); });
+$('#mineBack').onclick=()=>{ sfx.click(); goBrief(); };
 $('#switchUser').onclick=()=>busy($('#switchUser'), async ()=>{ sfx.click(); await signOut(); goJoin(); });
 
 $('#enter').onclick = () => busy($('#enter'), async ()=>{
@@ -1799,7 +1858,7 @@ function renderResult(r){
   let name, wishes=[], showWish=false;
   shh.textContent='🤫 Shhh… keep it a secret!';
   if(r.guest){ kick.textContent='🎈 You played just for fun, so you are the'; name='Champion of Fun'; }
-  else if(r.ok){ kick.textContent='🎅 Your Secret Santa person is'; name=String(r.santee); wishes=(r.wishes||[]).map(String); showWish=true; if(profile) profile.revealed=true; }
+  else if(r.ok){ kick.textContent='🎅 Your Secret Santa person is'; name=String(r.santee); wishes=(r.wishes||[]).map(String); showWish=true; if(profile){ profile.revealed=true; profile.drawn=true; } }
   else if(r.error==='not_drawn'){ kick.textContent="🎅 Great playing! But Santa hasn't drawn the names yet"; name='Come back soon!'; shh.textContent='⏳ Your Secret Santee appears here after the draw.'; }
   else if(r.error==='bad_token'){ kick.textContent='🔑 You were signed out'; name='Sign in again'; shh.textContent='Tap Home, then Enter the Workshop.'; store.del('ss_token'); profile=null; }
   else { kick.textContent="📡 Couldn't reach Santa's workshop"; name='Try again'; shh.textContent='Check your internet, then win a game again.'; }
@@ -1824,6 +1883,7 @@ function goBack(){
     case 'gate': case 'join': show('splash'); break;
     case 'wish':  goJoin(); break;
     case 'brief': (profile && !profile.guest) ? goWish() : goJoin(); break;
+    case 'mine':  goBrief(); break;
     case 'menu':  profile ? goBrief() : show('splash'); break;
     case 'stage': case 'reveal': show('menu'); break;
     default: show('splash');
@@ -1836,13 +1896,14 @@ try{ history.replaceState({s:'splash'},''); }catch(e){}
 addEventListener('popstate', e=>{
   let id=(e.state && e.state.s) || 'splash';
   if(id==='stage'||id==='reveal') id='menu';
-  if(!profile && (id==='wish'||id==='brief'||id==='menu')) id='splash';
+  if(!profile && (id==='wish'||id==='brief'||id==='menu'||id==='mine')) id='splash';
+  if(id==='mine' && !(profile && !profile.guest && profile.revealed)) id='brief';
   if(profile && profile.guest && id==='wish') id='join';
   if(id==='join' && !groupPw) id='gate';
   popping=true;
   try{
     leaveGame();
-    if(id==='join') goJoin(); else if(id==='wish') goWish(); else if(id==='brief') goBrief();
+    if(id==='join') goJoin(); else if(id==='wish') goWish(); else if(id==='brief') goBrief(); else if(id==='mine') goMine();
     else if(id==='gate'){ $('#pwErr').textContent=''; show('gate'); }
     else show(id);
   } finally { popping=false; }
