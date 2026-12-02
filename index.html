@@ -163,6 +163,61 @@
   #mineWho{white-space:normal;word-break:break-word}
   #mineMoreHead{margin-top:12px}
   .mineNote{font-size:.8rem;opacity:.75;margin:10px 0 0}
+  /* ---------- "Santa's To-Do List" sticky note on the You're-in page ---------- */
+  .todo{position:relative;order:2;flex:none;width:min(300px,calc(100% - 44px));margin:82px auto 78px;padding:24px 18px 16px 20px;text-align:left;
+    color:#4e342e;font:500 .9rem var(--f-body);border-radius:3px 3px 0 3px;
+    background:repeating-linear-gradient(transparent 0 25px,rgba(120,90,0,.13) 25px 26px),linear-gradient(170deg,#fffbd0,#fff176 70%,#fbe85c);
+    box-shadow:0 16px 30px rgba(0,0,0,.5),inset 0 -10px 18px rgba(160,120,0,.12);rotate:-2.5deg;animation:noteSway 7s ease-in-out infinite}
+  @keyframes noteSway{50%{rotate:-1.2deg}}
+  .todo::after{content:"";position:absolute;right:0;bottom:0;width:30px;height:30px;background:linear-gradient(315deg,#16263f 50%,#e8d052 50%);
+    box-shadow:-3px -3px 5px rgba(0,0,0,.12)}
+  .todoPin{position:absolute;top:-11px;left:50%;width:24px;height:24px;margin-left:-12px;border-radius:50%;z-index:2;
+    background:radial-gradient(circle at 35% 30%,#ff8a80,#d50000 58%,#7f0000);box-shadow:0 5px 6px rgba(0,0,0,.45)}
+  .todoPin::after{content:"";position:absolute;left:9px;top:16px;width:5px;height:12px;border-radius:0 0 3px 3px;background:rgba(0,0,0,.18);filter:blur(1px)}
+  .todo h3{margin:0 0 6px;text-align:center;font-family:var(--f-title);font-weight:700;font-size:1.7rem;color:#b71c1c;line-height:1.05}
+  .todo ol{list-style:none;margin:0;padding:0}
+  .todo li{display:grid;grid-template-columns:24px 1fr;gap:4px 6px;padding:5px 0;line-height:1.28}
+  .todo li .ic{font-size:1rem;text-align:center;line-height:1.3}
+  .todo li b{font-weight:700;font-size:.93rem}
+  .todo li small{display:block;font-size:.78rem;font-weight:500;opacity:.86;margin-top:1px}
+  .todo li.done b{text-decoration:line-through;text-decoration-color:rgba(183,28,28,.65);text-decoration-thickness:2px;opacity:.62}
+  .todo li.done small{opacity:.5}
+  .todo li.done .ic{color:#2e7d32;font-weight:700}
+  .todo li.todoItem .ic{opacity:.45}
+  .todo li.now,.todo li.wait{margin:2px -8px;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.62)}
+  .todo li.now{box-shadow:inset 0 0 0 2px rgba(229,57,53,.55)}
+  .todo li.wait{box-shadow:inset 0 0 0 2px rgba(25,118,210,.45)}
+  .todo li.now .ic{animation:nudge 1s ease-in-out infinite}
+  .todo li.wait .ic{animation:hourglass 2.4s ease-in-out infinite}
+  @keyframes nudge{50%{transform:translateX(3px)}}
+  @keyframes hourglass{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(180deg)}}
+  .todoTips{margin-top:8px;padding-top:7px;border-top:2px dashed rgba(183,28,28,.3);font-size:.74rem;line-height:1.4;opacity:.85}
+  .todoSanta{position:absolute;top:-70px;right:-30px;width:86px;z-index:3;cursor:pointer;transform-origin:50% 100%;animation:santaBob 3.2s ease-in-out infinite;
+    border:0;padding:0;background:none}
+  .todoSanta svg{display:block;width:86px;height:auto;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}
+  @keyframes santaBob{0%,100%{transform:rotate(0) translateY(0)}25%{transform:rotate(-6deg) translateY(-3px)}75%{transform:rotate(5deg)}}
+  .todoBubble{position:absolute;right:80px;top:-14px;width:max-content;max-width:170px;background:#fff;color:#5a1414;border-radius:14px;padding:7px 11px;
+    font:600 .78rem var(--f-body);text-align:left;line-height:1.3;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+  .todoBubble::after{content:"";position:absolute;right:-8px;top:16px;border:8px solid transparent;border-left-color:#fff;border-right:0}
+  .todoBubble.pop{animation:bubblePop .45s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes bubblePop{from{transform:scale(.6)}}
+  .todoFriends{position:absolute;left:-26px;right:-18px;bottom:-54px;height:84px;pointer-events:none}
+  .todoFriends>*{position:absolute;bottom:0;filter:drop-shadow(0 4px 5px rgba(0,0,0,.4))}
+  .tdGinger{left:0;width:58px;animation:gingerHop 2.6s ease-in-out infinite}
+  .tdGinger .wave{transform-origin:47px 36px;animation:gingerWave 1.1s ease-in-out infinite}
+  @keyframes gingerHop{0%,60%,100%{transform:translateY(0)}70%{transform:translateY(-10px)}80%{transform:translateY(0)}86%{transform:translateY(-4px)}}
+  @keyframes gingerWave{50%{transform:rotate(-38deg)}}
+  .tdDeer{right:62px;width:64px;bottom:2px;animation:deerPeek 4.5s ease-in-out infinite}
+  @keyframes deerPeek{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-6px) rotate(-6deg)}60%{transform:translateY(-6px) rotate(4deg)}}
+  .tdGnome{right:-4px;width:70px;bottom:-6px;animation:gnomeBob 3.6s ease-in-out infinite;transform-origin:50% 100%}
+  @keyframes gnomeBob{50%{transform:scaleY(.94) translateY(2px)}}
+  #brief{gap:0}
+  /* wide screens: pin the note on the left, next to the card */
+  @media (min-width:1100px) and (min-height:720px){
+    .todo{position:absolute;left:max(28px,calc(50% - 570px));top:50%;margin:0;transform:translateY(-46%)}
+  }
+  @media (prefers-reduced-motion:reduce){.todo,.todoSanta,.tdGinger,.tdGinger .wave,.tdDeer,.tdGnome,.todo li .ic{animation:none!important}}
+
   /* ---------- invitation envelope (plays when the site opens) ---------- */
   #invite{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;
     background:radial-gradient(ellipse at 50% 40%,rgba(22,44,86,.93),rgba(4,8,20,.97));backdrop-filter:blur(3px);transition:opacity .5s}
@@ -634,6 +689,54 @@
     <button class="btn edit" type="button" id="briefEdit" hidden>✏️ Edit my wishlist</button>
     <button class="btn ghost" type="button" id="switchUser">🔄 Not you? Switch player</button>
   </div>
+  <aside class="todo" id="todo" aria-label="Santa's to-do list">
+    <div class="todoPin"></div>
+    <button class="todoSanta" id="todoSanta" type="button" aria-label="Say hello to Santa">
+      <svg viewBox="0 0 120 112" aria-hidden="true">
+        <path d="M17 53 Q22 14 62 9 Q90 7 104 30 Q110 42 104 56 Z" fill="#d32f2f" stroke="#8e1b1b" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M62 9 Q92 2 108 22" fill="none" stroke="#e57373" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+        <circle cx="106" cy="24" r="10" fill="#fff" stroke="#cfd8dc" stroke-width="1.5"/>
+        <ellipse cx="60" cy="72" rx="27" ry="23" fill="#ffd1b3" stroke="#c98a6a" stroke-width="1.6"/>
+        <circle cx="44" cy="77" r="6.5" fill="#ff8a80" opacity=".55"/><circle cx="76" cy="77" r="6.5" fill="#ff8a80" opacity=".55"/>
+        <path d="M45 68 q6 -6 12 0 M63 68 q6 -6 12 0" fill="none" stroke="#4e342e" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M42 60 q8 -6 15 -1 M63 59 q7 -5 15 1" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M31 77 Q28 104 60 110 Q92 104 89 77 Q84 88 74 86 Q67 95 60 89 Q53 95 46 86 Q36 88 31 77Z" fill="#fff" stroke="#cfd8dc" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M60 82 q-9 -7 -19 -1 q8 8 19 3 q11 5 19 -3 q-10 -6 -19 1z" fill="#fff" stroke="#cfd8dc" stroke-width="1.4"/>
+        <circle cx="60" cy="78" r="5.5" fill="#f48c8c" stroke="#c9605f" stroke-width="1.2"/>
+        <path d="M53 95 q7 5 14 0" fill="none" stroke="#c9605f" stroke-width="2" stroke-linecap="round"/>
+        <rect x="12" y="46" width="96" height="17" rx="8.5" fill="#fff" stroke="#cfd8dc" stroke-width="1.6"/>
+      </svg>
+      <span class="todoBubble" id="todoBubble"></span>
+    </button>
+    <h3>Santa's To-Do List</h3>
+    <ol id="todoList"></ol>
+    <div class="todoTips" id="todoTips"></div>
+    <div class="todoFriends" aria-hidden="true">
+      <svg class="tdGinger" viewBox="0 0 70 92">
+        <g stroke-linecap="round" fill="none">
+          <path d="M28 58 L20 84 M42 58 L50 84" stroke="#6d3612" stroke-width="15"/>
+          <path d="M28 58 L20 84 M42 58 L50 84" stroke="#c47a3c" stroke-width="11"/>
+          <path d="M24 37 L8 49" stroke="#6d3612" stroke-width="15"/>
+          <path d="M24 37 L8 49" stroke="#c47a3c" stroke-width="11"/>
+          <g class="wave"><path d="M47 36 L63 22" stroke="#6d3612" stroke-width="15"/><path d="M47 36 L63 22" stroke="#c47a3c" stroke-width="11"/>
+            <path d="M56 25 l3 3 3 -3 3 3" stroke="#fff" stroke-width="1.8"/></g>
+          <path d="M5 45 l3 3 3 -3 3 3" stroke="#fff" stroke-width="1.8"/>
+          <path d="M14 79 l3 3 3 -3 3 3 M45 79 l3 3 3 -3 3 3" stroke="#fff" stroke-width="1.8"/>
+        </g>
+        <rect x="21" y="29" width="28" height="33" rx="11" fill="#c47a3c" stroke="#6d3612" stroke-width="2"/>
+        <circle cx="35" cy="17" r="14" fill="#c47a3c" stroke="#6d3612" stroke-width="2"/>
+        <circle cx="30" cy="14" r="2.3" fill="#3e2112"/><circle cx="40" cy="14" r="2.3" fill="#3e2112"/>
+        <circle cx="30.8" cy="13.2" r=".8" fill="#fff"/><circle cx="40.8" cy="13.2" r=".8" fill="#fff"/>
+        <path d="M29 20 q6 6 12 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="26" cy="19" r="2" fill="#ff8a80" opacity=".7"/><circle cx="44" cy="19" r="2" fill="#ff8a80" opacity=".7"/>
+        <path d="M27 31 l4 4 4 -4 4 4 4 -4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="35" cy="42" r="3.4" fill="#e53935" stroke="#8e1b1b" stroke-width="1"/>
+        <circle cx="35" cy="52" r="3.4" fill="#43a047" stroke="#1b5e20" stroke-width="1"/>
+      </svg>
+      <img class="tdDeer" id="tdDeer" alt="">
+      <img class="tdGnome" id="tdGnome" alt="">
+    </div>
+  </aside>
 </div>
 
 <!-- MENU -->
@@ -2215,12 +2318,70 @@ function goBrief(){
     : 'Win any game to unlock clues about your Secret Santee. Win it, and you can even gamble for a different one! 🎲';
   $('#briefMine').hidden = !(!g && profile.drawn && profile.revealed);
   $('#briefHint').hidden = !(!g && profile.drawn && profile.hinted && !profile.revealed);
+  renderTodo();
   show('brief');
 }
 $('#briefGo').onclick=()=>{ sfx.click(); show('menu'); };
 $('#briefEdit').onclick=()=>{ sfx.click(); goWish(); };
 $('#briefPass').onclick=()=>{ sfx.click(); goPass(); };
 $('#briefParty').onclick=()=>{ sfx.click(); goParty(); };
+
+// 10) Santa's To-Do List – a sticky note that ticks off each step, points at the next one, and says where things live
+$('#tdDeer').src=flappyIconCanvas.toDataURL();
+$('#tdGnome').src=gnomeIcon.toDataURL();
+let todoSay='';
+function renderTodo(){
+  const p=profile; if(!p) return;
+  const party=hasParty(), pass=!!p.has_pass;
+  const partyStep={ id:'party', title:'Come to the party 🎄',
+    sub:(party ? 'Where & when: tap 💌 Party invitation. ' : 'Santa will share where & when soon. ')
+       +(p.host ? "You're the host – no pass needed 🏠" : pass ? 'Show 🎟️ My venue pass at the door.' : 'Your 🎟️ venue pass appears here once Santa uploads it.') };
+  let steps;
+  if(p.guest){
+    steps=[
+      { id:'in', title:"You're in as a guest 🎈", sub:'No Santee and no gift to buy – just the fun!', done:true },
+      { id:'play', title:'Play any game 🎮', sub:'Tap 🎮 Let\'s play! – Flappy Rudolph, Whack-a-Grumble or Shoot the Farm Spirit.' },
+      partyStep ];
+    todoSay='Ho ho ho! Have fun with the games 🎈';
+  } else {
+    const wished=(p.wishes||[]).length>=3, drawn=!!p.drawn, played=!!(p.hinted||p.revealed), chose=!!p.revealed;
+    steps=[
+      { id:'in', title:'Sign in with your name & PIN', sub:'Done! This phone remembers you.', done:true },
+      { id:'wish', title:'Write your wishlist (3 to 5 ideas)', done:wished,
+        sub: wished ? '✏️ Edit my wishlist any time – even after the draw.' : 'Tap ✏️ Edit my wishlist and add your top 3.' },
+      { id:'draw', title:"Wait for Santa's draw", done:drawn, wait:!drawn,
+        sub: drawn ? 'The names are in the hat! 🎩' : 'Santa draws the names once everyone has joined. Warm up on the games while you wait!' },
+      { id:'play', title:'Win a game to unlock 2 clues', done:played,
+        sub:'Tap 🎮 Let\'s play! – pick any of the 3 games. Lose 3 times and Santa still shows the clues, but with no gamble.' },
+      { id:'choose', title:'Keep your Santee – or 🎲 gamble once', done:chose,
+        sub: (p.hinted && !chose) ? 'Tap 🔎 Back to my clues to make your choice.' : 'Only a win earns a gamble: a mystery swap, and it\'s final. Early players have more people to swap with!' },
+      { id:'shop', title:'Buy their gift 🎁',
+        sub: chose ? 'Name & wishlist: tap 🎁 My Secret Santee.' : 'Their name & wishlist will live in 🎁 My Secret Santee.' },
+      partyStep ];
+    todoSay = !wished ? 'Ho ho ho! Start with your wishlist ✏️'
+            : !drawn  ? "I'll draw the names once everyone's in! 🎅"
+            : !played ? 'The names are drawn – go win a game! 🎮'
+            : !chose  ? 'Your clues are waiting – make your choice! 🔎'
+            : 'Happy shopping! 🛍️ See you at the party!';
+  }
+  // the first unfinished step is "now" (or "waiting" for the draw); everything after it is still to do
+  let found=false;
+  const ol=$('#todoList'); ol.textContent='';
+  steps.forEach(s=>{
+    let cls, ic;
+    if(s.done){ cls='done'; ic='✔'; }
+    else if(!found){ found=true; cls = s.wait ? 'wait' : 'now'; ic = s.wait ? '⏳' : '👉'; }
+    else { cls='todoItem'; ic='○'; }
+    const li=document.createElement('li'); li.className=cls; li.dataset.step=s.id;
+    const i=document.createElement('span'); i.className='ic'; i.textContent=ic;
+    const t=document.createElement('span'); const b=document.createElement('b'); b.textContent=s.title;
+    const sm=document.createElement('small'); sm.textContent=s.sub; t.append(b,sm);
+    li.append(i,t); ol.appendChild(li);
+  });
+  $('#todoTips').textContent='🔊 Music: top right · ← Back & 🏠 Home: top left · Forgot your PIN? Ask Santa to reset it.';
+  const bub=$('#todoBubble'); bub.textContent=todoSay;
+}
+$('#todoSanta').onclick=()=>{ sfx.bell(); const b=$('#todoBubble'); b.textContent='Ho ho ho! 🎅 '+todoSay.replace(/^Ho ho ho! /,''); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); };
 
 // 9) Party invitation – venue, address, time and note from the database (never stored in this public file)
 let partySeq=0;
