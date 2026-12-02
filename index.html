@@ -391,6 +391,16 @@
   #ovIcon{font-size:3.6rem;animation:bob 2s ease-in-out infinite}
   #ovTitle{font-family:var(--f-title);font-size:2.1rem;font-weight:700;color:var(--gold);text-shadow:0 2px 0 #7a1010,0 0 16px rgba(255,200,60,.4);line-height:1.1}
   #ovText{opacity:.9;line-height:1.45;margin-bottom:8px}
+  #ovDiff{display:flex;flex-direction:column;gap:10px;width:min(290px,100%)}
+  #ovDiff[hidden],.diffNote[hidden]{display:none}
+  .diffBtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:11px 14px;border-radius:16px;cursor:pointer;color:#fff;
+    border:2px solid rgba(255,255,255,.6);font:inherit;font-family:var(--f-body);box-shadow:0 5px 0 rgba(0,0,0,.35),0 10px 20px rgba(0,0,0,.35)}
+  .diffBtn b{font-size:1.15rem}
+  .diffBtn small{font-size:.8rem;opacity:.92;line-height:1.3}
+  .diffBtn.easy{background:linear-gradient(#43a047,#1b5e20)}
+  .diffBtn.hard{background:linear-gradient(#ff7043,#b71c1c);border-color:#ffd54a}
+  .diffBtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  .diffNote{font-size:.8rem;opacity:.75;max-width:290px;line-height:1.4}
 
   /* ---------- reveal ---------- */
   #reveal{gap:6px}
@@ -773,6 +783,11 @@
       <div id="ovTitle"></div>
       <div id="ovText"></div>
       <button id="ovBtn" class="btn"></button>
+      <div id="ovDiff" hidden>
+        <button type="button" class="diffBtn easy" id="ovEasy"><b>🙂 Easy</b><small id="ovEasyTxt"></small></button>
+        <button type="button" class="diffBtn hard" id="ovHard"><b>🔥 Hard</b><small id="ovHardTxt"></small></button>
+      </div>
+      <div class="diffNote" id="ovDiffNote" hidden></div>
       <button id="ovBtn2" class="btn ghost">Choose another game</button>
     </div>
   </div>
@@ -1245,6 +1260,8 @@ function drawHud(h){
     text(label,x+36,28,17,'left',warn?'#ff8a80':'#fff');
   };
   pill(10,96,h.icon,h.score+'/'+h.goal,false);
+  if(level==='hard'){ rr(W/2-38,14,76,26,13); ctx.fillStyle='rgba(183,28,28,.92)'; ctx.fill();
+    ctx.lineWidth=2; ctx.strokeStyle='#ffd54a'; ctx.stroke(); text('🔥 HARD',W/2,27.5,13,'center','#fff'); }
   if(h.time!=null){ const t=Math.ceil(h.time); pill(W-96,86,'⏱',t+'s',t<=5); }
   rr(10,52,W-20,9,4.5); ctx.fillStyle='rgba(8,16,32,.7)'; ctx.fill();
   const p=Math.min(1,h.score/h.goal);
@@ -1521,7 +1538,22 @@ function drawFlappyDeer(x,cx,cy,vy=0,t=0,s=1){
 // round Rudolph icon for the menu card and the HUD
 const flappyIconCanvas=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; drawFlappyDeer(c.getContext('2d'),58,66,0,0,1.55); return c; })();
 
-const PW = 58, GAP = 176, GROUND = H-30;
+const PW = 58, GROUND = H-30;
+let GAP = 176;
+// Difficulty. EASY = the original games. HARD (only after Santa's draw) runs the game faster, raises the target and tightens the margins.
+const LEVELS = {
+  flappy:{ easy:{ goal:5,  speed:1,    gap:176 },           hard:{ goal:8,  speed:1.1,  gap:168 } },
+  whack: { easy:{ goal:12, speed:1 },                     hard:{ goal:24, speed:1.7 } },
+  shoot: { easy:{ goal:10, speed:1,    size:1,  fake:.4 },   hard:{ goal:22, speed:1.7,  size:.64, fake:.5 } }
+};
+const LEVEL_TXT = {
+  flappy:{ easy:'5 chimneys',            hard:'8 chimneys · faster · narrower gaps' },
+  whack: { easy:'12 Grumbles in 25 s',   hard:'24 Grumbles in 25 s · 70% faster' },
+  shoot: { easy:'10 gnomes in 20 s',     hard:'22 gnomes in 20 s · 70% faster · tiny targets · more fakes' }
+};
+let level = 'easy';
+const canHard = () => !!(profile && profile.drawn);
+function useLevel(g){ const c=LEVELS[g.key][level]; g.goal=c.goal; g.speed=c.speed; g.size=c.size||1; g.fakeRate=c.fake||.4; if(g.key==='flappy') GAP=c.gap; }
 
 /* Collision shape: a handful of circles that follow Rudolph's drawn body (local coords of drawFlappyDeer),
    scaled and rotated exactly like the drawing, so anything you can see touching a chimney is a crash. */
@@ -1543,8 +1575,8 @@ function pipeRects(p){                                   // the chimney bodies p
 }
 const flappy = {
   key:'flappy', title:'Flappy Rudolph', icon:'<img class="gi" alt="" src="'+flappyIconCanvas.toDataURL()+'">', hudIcon:flappyIconCanvas, goal:5,
-  intro:'Tap, click or press Space to flap. Fly through 5 chimneys without crashing!',
-  init(){ this.y=H/2; this.vy=0; this.score=0; this.started=false; this.t=0; this.pipes=[]; this.addPipe(W+60); this.addPipe(W+60+210); },
+  intro:'Tap, click or press Space to flap. Fly through the chimneys without crashing!',
+  init(){ useLevel(this); this.y=H/2; this.vy=0; this.score=0; this.started=false; this.t=0; this.pipes=[]; this.addPipe(W+60); this.addPipe(W+60+210); },
   addPipe(x){ this.pipes.push({x, gapY: rand(130, GROUND-130), passed:false}); },
   press(){ this.started=true; this.vy=-300; sfx.flap(); },
   update(dt){
@@ -1584,10 +1616,10 @@ const flappy = {
 /* =====================  GAME 2: WHACK-A-GRINCH  ===================== */
 const whack = {
   key:'whack', title:'Whack-a-Grumble', icon:'<img class="gi" alt="" src="'+goblinIcon.toDataURL()+'">', hudIcon:goblinIcon, goal:12,
-  intro:"Whack the Grumbles, not the elves! Hit 12 in 25 seconds. Each elf you hit takes away 1 point.",
-  init(){
+  intro:"Whack the Grumbles, not the elves! Each elf you hit takes away 1 point.",
+  init(){ useLevel(this);
     this.holes=[]; for(let r=0;r<3;r++) for(let c=0;c<3;c++) this.holes.push({x:60+c*120, y:250+r*105, up:false, t:0, life:0, type:'g', hit:0, hitT:0});
-    this.time=25; this.score=0; this.spawnIn=.4; this.shake=0;
+    this.time=25*this.speed; this.score=0; this.spawnIn=.4; this.shake=0;   // game time runs faster on HARD; the real limit stays 25 s
   },
   press(px,py){
     for(const h of this.holes){
@@ -1650,7 +1682,7 @@ const whack = {
     }
     ctx.restore();
   },
-  hud(){ return {icon:this.hudIcon, score:this.score, goal:this.goal, time:this.time}; }
+  hud(){ return {icon:this.hudIcon, score:this.score, goal:this.goal, time:this.time/this.speed}; }   // real seconds left
 };
 
 /* ---------- Rudolph (drawn in code) with Grumble riding on his back, aiming and firing from his nose ---------- */
@@ -1875,18 +1907,18 @@ const FAKE_PAL={
 
 const shoot = {
   key:'shoot', title:'Shoot the Farm Spirit', icon:'<img class="gi" alt="" src="'+gnomeIcon.toDataURL()+'">', hudIcon:gnomeIcon, goal:10,
-  intro:'Shoot the Christmas gnomes (+1 each). Careful: the pink, blue and red Grumbles are fakes, and hitting one costs you a point. Get 10 in 20 seconds.',
-  init(){
+  intro:'Shoot the Christmas gnomes (+1 each). Careful: the pink, blue and red Grumbles are fakes, and hitting one costs you a point.',
+  init(){ useLevel(this);
     this.targets=[]; this.shots=[]; this.rings=[]; this.words=[];
-    this.time=20; this.score=0; this.spawnIn=.2; this.shake=0;
+    this.time=20*this.speed; this.score=0; this.spawnIn=.2; this.shake=0;
     this.aim={x:RUD.cx,y:200}; this.pose=rudolphPose(this.aim.x,this.aim.y); this.recoil=0; this.glow=0;
   },
   spawn(){
-    const dir=Math.random()<.5?1:-1, big=Math.random()<.6, fake=Math.random()<.4;
+    const dir=Math.random()<.5?1:-1, big=Math.random()<.6, fake=Math.random()<this.fakeRate;
     const type=fake?['pink','blue','red'][Math.floor(Math.random()*3)]:'gnome';
     const s={ type, kind:GNOME_KINDS[Math.floor(Math.random()*GNOME_KINDS.length)],
       x:dir>0?-40:W+40, y:rand(110,380), vx:dir*rand(110,200)*(big?1:1.3),
-      amp:rand(10,45), ph:rand(0,6), base:0, R:big?26:19 };
+      amp:rand(10,45), ph:rand(0,6), base:0, R:(big?26:19)*this.size };
     s.base=s.y; this.targets.push(s);
   },
   boom(x,y){                                                          // cute pastel explosion for a gnome
@@ -1966,7 +1998,7 @@ const shoot = {
     drawRudolph(ctx, this.pose, -this.recoil*120, T, this.glow/.35);
     ctx.restore();
   },
-  hud(){ return {icon:this.hudIcon, score:this.score, goal:this.goal, time:this.time}; }
+  hud(){ return {icon:this.hudIcon, score:this.score, goal:this.goal, time:this.time/this.speed}; }   // real seconds left
 };
 
 const GAMES = { flappy, whack, shoot };
@@ -1987,12 +2019,23 @@ function overlay(icon,title,txt,btn,onBtn,showSecond=true){
   $('#ovIcon').innerHTML=icon; $('#ovTitle').textContent=title; $('#ovText').textContent=txt;
   const b=$('#ovBtn'); b.textContent=btn; b.style.display=btn?'':'none'; b.onclick=onBtn;
   $('#ovBtn2').style.display=showSecond?'':'none';
+  $('#ovDiff').hidden=true; $('#ovDiffNote').hidden=true;
   $('#overlay').classList.remove('hidden');
 }
 function openGame(key){ cur=GAMES[key]; attempts=0; show('stage'); prepare(); }
 function prepare(){
+  if(!canHard()) level='easy';
   cur.init(); state='ready';
-  overlay(cur.icon, cur.title, cur.intro, 'Start!', () => { sfx.click(); $('#overlay').classList.add('hidden'); state='playing'; });
+  const begin=()=>{ sfx.click(); $('#overlay').classList.add('hidden'); state='playing'; };
+  const t=LEVEL_TXT[cur.key];
+  if(!canHard()){ overlay(cur.icon, cur.title, cur.intro+' Goal: '+t.easy+'.', 'Start!', begin); return; }
+  // after Santa's draw: choose EASY or HARD
+  overlay(cur.icon, cur.title, cur.intro, '', null);
+  $('#ovEasyTxt').textContent=t.easy; $('#ovHardTxt').textContent=t.hard;
+  $('#ovDiff').hidden=false; $('#ovDiffNote').hidden=false;
+  $('#ovDiffNote').textContent='Both count the same – any win unlocks your clues and a gamble. Hard is for bragging rights 🔥';
+  $('#ovEasy').onclick=()=>{ level='easy'; cur.init(); begin(); };
+  $('#ovHard').onclick=()=>{ level='hard'; cur.init(); begin(); };
 }
 function finish(win, why){
   if(state!=='playing') return; state='over';
@@ -2776,7 +2819,7 @@ function loop(t){
   if(sceneOn) drawScene(dt);
   drawSnow(dt);
   if(cur && $('#stage').classList.contains('active')){
-    if(state==='playing') cur.update(dt);
+    if(state==='playing') cur.update(dt*(cur.speed||1));             // HARD runs the whole game faster
     ctx.clearRect(0,0,W,H); cur.draw();
     for(const p of particles){ p.life+=dt; p.vy+=380*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; }
     for(let i=particles.length-1;i>=0;i--) if(particles[i].life>particles[i].max) particles.splice(i,1);
