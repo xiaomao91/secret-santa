@@ -184,7 +184,10 @@ const ERR={ network:"Can't reach the database. Check your internet.", server:'So
   draw_exists:'The names are already drawn, so the list is locked. Undo the draw first.',
   name_taken:'That name is already used.', bad_name:'Names can be up to 20 characters.', unknown_name:'No such player.',
   too_short:'That password is too short.', too_long:'That clue is too long (200 characters max).', unknown_action:'Unknown action.',
-  bad_image:'That image could not be saved. Use a PNG or JPG.', no_pass:'No pass uploaded yet.', unknown_photo:'That photo is already gone.' };
+  bad_image:'That image could not be saved. Use a PNG or JPG.', no_pass:'No pass uploaded yet.', unknown_photo:'That photo is already gone.',
+  not_drawn:'The names have not been drawn yet.', already_revealed:'That player already unwrapped, so their person cannot change.',
+  already_seen:'That player already saw their clues, so their person cannot change.',
+  no_partner:'No safe swap was found. Try Redo on someone else, or Draw again.' };
 const msgFor=r=>r.error==='bad_password' ? ('Wrong admin password. '+(r.left!=null ? r.left+' tries left.' : ''))
   : r.error==='locked' ? 'Too many wrong tries 🔒 Wait '+r.minutes+' minute(s).' : (ERR[r.error]||ERR.server);
 function note(text,good){ const e=$('#topMsg'); e.textContent=text; e.className='err'+(good?' ok':''); }
@@ -397,7 +400,15 @@ async function loadPairs(){
   const r=await rpc('pairings');
   if(!r.ok){ note(msgFor(r)); return; }
   const t=$('#pairsBody'); t.textContent='';
-  r.pairs.forEach(p=>{ const tr=document.createElement('tr'); tr.appendChild(el('td',null,p.giver)); tr.appendChild(el('td',null,'→ '+p.receiver)); tr.appendChild(el('td',null,(p.gambled?'🎲 ':'')+(p.revealed?'🎁':''))); t.appendChild(tr); });
+  const to={}; r.pairs.forEach(p=>{ to[p.giver]=p.receiver; });
+  r.pairs.forEach(p=>{
+    const mutual = to[p.receiver]===p.giver;
+    const tr=document.createElement('tr'); tr.appendChild(el('td',null,p.giver)); tr.appendChild(el('td',null,'→ '+p.receiver+(mutual?' ⇄':'')));
+    const td=el('td',null,(p.gambled?'🎲 ':'')+(p.revealed?'🎁 ':''));
+    if(!p.revealed && !p.hinted){ const bt=el('button','sm','Redo'); bt.type='button'; bt.title='Give '+p.giver+' a different person';
+      bt.onclick=()=>{ if(confirm('Redo the draw for '+p.giver+'?\n\n'+p.giver+' swaps Santees with one other player who has not played yet. Everyone else stays the same.')) act('redraw_player',{name:p.giver},p.giver+' has a new Santee.'); };
+      td.appendChild(bt); }
+    tr.appendChild(td); t.appendChild(tr); });
   $('#pairsBox').classList.remove('hide');
 }
 function togglePairs(){

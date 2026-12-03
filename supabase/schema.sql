@@ -137,12 +137,43 @@ begin
   select array_agg(id order by random()) into v_ids from santa.players where not is_guest;
   n := coalesce(array_length(v_ids, 1), 0);
   if n < 2 then return santa.err('need_two'); end if;
-  delete from santa.assignments;
+  delete from santa.assignments where true;   -- "where true": Supabase's API rejects DELETE without a WHERE
   for i in 1..n loop
     insert into santa.assignments (giver_id, receiver_id) values (v_ids[i], v_ids[(i % n) + 1]);
   end loop;
   update santa.settings set drawn_at = now() where id = 1;
   return jsonb_build_object('ok', true, 'count', n);
+end $$;
+
+-- Admin: redo ONE person's draw (e.g. husband and wife drew each other). That person swaps Santees with someone
+-- else who has not unwrapped yet. The swap never gives anyone themselves and never makes two people each other's Santa.
+create or replace function santa.admin_redraw_one(p_name text) returns jsonb
+language plpgsql set search_path = '' as $$
+declare v_x uuid; a santa.assignments%rowtype; b santa.assignments%rowtype; v_y uuid;
+begin
+  perform pg_advisory_xact_lock(7355608);
+  select id into v_x from santa.players where lower(name) = lower(p_name) and not is_guest;
+  if v_x is null then return santa.err('unknown_name'); end if;
+  select * into a from santa.assignments where giver_id = v_x;
+  if not found then return santa.err('not_drawn'); end if;
+  if a.revealed_at is not null then return santa.err('already_revealed'); end if;
+  if a.hints_at is not null then return santa.err('already_seen'); end if;
+  select y.giver_id into v_y
+  from santa.assignments y
+  where y.giver_id <> v_x
+    and y.revealed_at is null
+    and y.hints_at is null                   -- they must not have seen their clues either
+    and y.receiver_id <> v_x                 -- I would draw myself
+    and a.receiver_id <> y.giver_id          -- they would draw themselves
+    and not exists (select 1 from santa.assignments c where c.giver_id = y.receiver_id and c.receiver_id = v_x)          -- my new Santee would draw me back
+    and not exists (select 1 from santa.assignments c where c.giver_id = a.receiver_id and c.receiver_id = y.giver_id)   -- their new Santee would draw them back
+  order by random() limit 1;
+  if v_y is null then return santa.err('no_partner'); end if;
+  select * into b from santa.assignments where giver_id = v_y;
+  delete from santa.assignments where giver_id in (v_x, v_y);
+  insert into santa.assignments (giver_id, receiver_id) values (v_x, b.receiver_id);
+  insert into santa.assignments (giver_id, receiver_id) values (v_y, a.receiver_id);
+  return jsonb_build_object('ok', true);
 end $$;
 
 create or replace function santa.admin_overview() returns jsonb
@@ -514,7 +545,7 @@ begin
     when 'pairings' then
       return jsonb_build_object('ok', true, 'pairs', coalesce((
         select jsonb_agg(jsonb_build_object('giver', g.name, 'receiver', r.name, 'revealed', a.revealed_at is not null,
-                                            'gambled', a.gambled_at is not null)
+                                            'gambled', a.gambled_at is not null, 'hinted', a.hints_at is not null)
                          order by g.sort, g.name)
         from santa.assignments a
         join santa.players g on g.id = a.giver_id
@@ -523,9 +554,12 @@ begin
     when 'draw' then
       return santa.admin_draw(coalesce((p_arg ->> 'force')::boolean, false));
 
+    when 'redraw_player' then
+      return santa.admin_redraw_one(v_name);
+
     when 'undraw' then
       perform pg_advisory_xact_lock(7355608);
-      delete from santa.assignments;
+      delete from santa.assignments where true;
       update santa.settings set drawn_at = null where id = 1;
       return jsonb_build_object('ok', true);
 
