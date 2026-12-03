@@ -492,6 +492,7 @@
   .ticket li{margin:4px 0;font-weight:500}
   .ticket li::before{content:"🎁 "}
   .shh{margin-top:12px;font-size:.85rem;opacity:.7}
+  .budget{margin-top:12px;font-size:.95rem;font-weight:700;color:var(--gold)}
   #result{display:none;flex-direction:column;align-items:center;gap:20px}
 
   .confetti{position:fixed;top:-24px;z-index:50;pointer-events:none;animation:fall linear forwards}
@@ -716,6 +717,7 @@
       <ul id="mineWish"></ul>
       <h3 id="mineMoreHead" hidden>✨ Bonus ideas</h3>
       <ul id="mineMore"></ul>
+      <div class="budget">💰 Gift budget: minimum RM 100</div>
       <div class="shh">🤫 Shhh… keep it a secret!</div>
     </div>
     <div class="err" id="mineErr" role="alert"></div>
@@ -961,6 +963,7 @@
       <div class="who" id="whoName"></div>
       <h3 id="wishHead">🎄 Their wishlist (sample)</h3>
       <ul id="wishList"></ul>
+      <div class="budget">💰 Gift budget: minimum RM 100</div>
       <div class="shh" id="shh">🤫 Shhh… keep it a secret!</div>
     </div>
     <button class="btn alt" id="again">🎮 Play again</button>
@@ -2516,8 +2519,8 @@ function goWish(){
   for(let i=0;i<n;i++) addWishRow(w[i]||'');
   $('#wishTitle').textContent = wishEditing ? 'Edit your wishlist' : 'Your wishlist';
   $('#wishSub').textContent = wishEditing
-    ? 'Changed your mind? Update your ideas any time – even after the draw. Your Santa always sees your latest list.'
-    : 'Give your Santa your top 3 ideas (up to 5). No rush – you can skip this and add it any time, even after the draw.';
+    ? 'Changed your mind? Update your ideas any time – even after the draw. Your Santa always sees your latest list. 💰 Gift budget: minimum RM 100.'
+    : 'Give your Santa your top 3 ideas (up to 5). No rush – you can skip this and add it any time, even after the draw. 💰 Gift budget: minimum RM 100.';
   $('#wishSkip').hidden = wishEditing;
   $('#wishSave').textContent = wishEditing ? 'Save changes ✓' : 'Save & continue →';
   $('#wishBack').textContent = wishEditing ? '← Back without saving' : '← Change my name';
@@ -2722,7 +2725,7 @@ function renderTodo(){
         sub:'Tap 🎮 Let\'s play! – pick any game, then 🙂 Easy or 🔥 Hard (both count the same). Lose 3 times and Santa still shows the clues, but with no gamble.' },
       { id:'choose', title:'Keep your Santee – or 🎲 gamble once', done:chose,
         sub: (p.hinted && !chose) ? 'Tap 🔎 Back to my clues to make your choice.' : 'Only a win earns a gamble: a mystery swap with someone who hasn\'t played yet, and it\'s final. Once you\'ve seen your clues, your Santee is locked – no one can swap them away.' },
-      { id:'shop', title:'Buy their gift 🎁',
+      { id:'shop', title:'Buy their gift 🎁 (minimum RM 100)',
         sub: (chose ? 'Name & wishlist: tap 🎁 My Secret Santee.' : 'Their name & wishlist will live in 🎁 My Secret Santee.')+' Snap your gift hunt for the 📸 Memory Wall!' },
       partyStep ];
     todoSay = !drawn  ? "I'll draw the names once everyone's in! 🎅"
